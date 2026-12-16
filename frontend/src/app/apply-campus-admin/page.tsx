@@ -51,11 +51,13 @@ export default function ApplyCampusAdminPage() {
   const [myCollege, setMyCollege] = useState<any>(null);
   const [claimSearch, setClaimSearch] = useState('');
   const [claimable, setClaimable] = useState<any[]>([]);
+  const [alreadyRegistered, setAlreadyRegistered] = useState<any[]>([]);
   const [existingCollegeId, setExistingCollegeId] = useState('');
   const [docs, setDocs] = useState<any[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
 
   const [form, setForm] = useState({
     name: '',
@@ -67,6 +69,7 @@ export default function ApplyCampusAdminPage() {
     pinCode: '',
     officialWebsite: '',
     officialEmailDomain: '',
+    logoUrl: '',
     registrationNumber: '',
     principalName: '',
     principalContact: '',
@@ -99,6 +102,7 @@ export default function ApplyCampusAdminPage() {
           pinCode: d.college.pinCode || '',
           officialWebsite: d.college.officialWebsite || '',
           officialEmailDomain: d.college.officialEmailDomain || '',
+          logoUrl: d.college.logoUrl || '',
           registrationNumber: d.college.registrationNumber || '',
           principalName: d.college.principalName || '',
           principalContact: d.college.principalContact || '',
@@ -134,10 +138,11 @@ export default function ApplyCampusAdminPage() {
   async function searchColleges() {
     setError(null);
     try {
-      const res = await apiFetch<{ colleges: any[] }>(
+      const res = await apiFetch<{ colleges: any[]; alreadyRegistered?: any[] }>(
         `/colleges/search-claimable?q=${encodeURIComponent(claimSearch)}`
       );
       setClaimable(res.colleges || []);
+      setAlreadyRegistered(res.alreadyRegistered || []);
     } catch (e: any) {
       setError(e.message);
     }
@@ -156,6 +161,7 @@ export default function ApplyCampusAdminPage() {
       pinCode: c.pinCode,
       officialWebsite: c.officialWebsite,
       officialEmailDomain: c.officialEmailDomain,
+      logoUrl: c.logoUrl || '',
       registrationNumber: c.registrationNumber || '',
       principalName: c.principalName,
       principalContact: c.principalContact,
@@ -165,6 +171,12 @@ export default function ApplyCampusAdminPage() {
   async function saveOrSubmit(submitNow: boolean) {
     setError(null);
     setMessage(null);
+    if (submitNow && !allDocsUploaded) {
+      setError(
+        'Please save your draft and upload all 3 required proofs (Signed Authorisation PDF, Government ID, and College ID) before submitting for review.'
+      );
+      return;
+    }
     setSaving(true);
     try {
       await apiFetch('/colleges/register', {
@@ -185,6 +197,28 @@ export default function ApplyCampusAdminPage() {
       setError(e.message);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function uploadCollegeLogo(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    setMessage(null);
+    setUploadingLogo(true);
+    try {
+      const fd = new FormData();
+      fd.append('folder', 'colleges');
+      fd.append('file', file);
+      const uploaded = await apiFetch<{ url: string }>('/media/upload', {
+        method: 'POST',
+        body: fd,
+      });
+      setForm((prev) => ({ ...prev, logoUrl: uploaded.url }));
+      setMessage('College logo uploaded to Cloudflare R2. Save draft or submit to keep it.');
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setUploadingLogo(false);
     }
   }
 
@@ -228,7 +262,7 @@ export default function ApplyCampusAdminPage() {
       {/* Stage Hero Banner */}
       <section className="relative overflow-hidden border-b border-neutral-800 bg-black text-white">
         <img
-          src="/images/banners/finals-gold.jpg"
+          src="/images/hero-banner.jpg"
           alt="GodLike Warriors Institutional Onboarding"
           className="absolute inset-0 h-full w-full object-cover opacity-35"
         />
@@ -406,6 +440,25 @@ export default function ApplyCampusAdminPage() {
                   ))}
                 </div>
               )}
+
+              {alreadyRegistered.length > 0 && (
+                <div className="space-y-2 pt-1">
+                  {alreadyRegistered.map((c) => (
+                    <div
+                      key={c.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 text-sm"
+                    >
+                      <div>
+                        <div className="font-bold">{c.name}</div>
+                        <div className="text-xs text-neutral-500 dark:text-neutral-400">
+                          {c.city}, {c.state}
+                        </div>
+                      </div>
+                      <Badge tone="warning">Already Registered • Campus Admin Assigned</Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
             </Card>
 
             {/* Step 2: Institution & Applicant Details */}
@@ -505,13 +558,42 @@ export default function ApplyCampusAdminPage() {
                       onChange={(e) => setForm({ ...form, officialWebsite: e.target.value })}
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div>
                     <label className={LABEL_CLASS}>Official Email Domain *</label>
                     <Input
                       placeholder="e.g. xaviers.edu"
                       value={form.officialEmailDomain}
                       onChange={(e) => setForm({ ...form, officialEmailDomain: e.target.value })}
                     />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLASS}>College Logo (Optional — Uploaded to R2)</label>
+                    <div className="flex items-center gap-3">
+                      <label className="inline-flex h-10 items-center gap-2 rounded-lg border border-dashed border-neutral-300 px-3.5 text-xs font-semibold text-neutral-700 transition hover:border-[#c6a15b] dark:border-neutral-700 dark:text-neutral-200 cursor-pointer">
+                        <Upload className="h-3.5 w-3.5 text-[#c6a15b]" />
+                        <span>
+                          {uploadingLogo
+                            ? 'Uploading...'
+                            : form.logoUrl
+                              ? 'Change College Logo'
+                              : 'Upload College Logo'}
+                        </span>
+                        <input
+                          type="file"
+                          accept=".jpg,.jpeg,.png,.webp"
+                          disabled={uploadingLogo}
+                          onChange={(e) => uploadCollegeLogo(e.target.files?.[0])}
+                          className="hidden"
+                        />
+                      </label>
+                      {form.logoUrl && (
+                        <img
+                          src={form.logoUrl}
+                          alt="College logo preview"
+                          className="h-10 w-10 rounded-lg border border-neutral-200 bg-black object-contain p-0.5 dark:border-neutral-800"
+                        />
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>

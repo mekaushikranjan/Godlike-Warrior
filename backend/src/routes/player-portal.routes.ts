@@ -422,6 +422,11 @@ router.get('/proofs/:docId', async (req, res) => {
   if (!isOwner && !isSuper && !isCollegeAdminOfPlayer) {
     return res.status(403).json({ error: 'Access denied to private identity proof.' });
   }
+  if (isSuper && !req.user!.totpVerified) {
+    return res.status(403).json({
+      error: 'Two-factor authentication (TOTP) is required to view encrypted documents.',
+    });
+  }
 
   await recordAuditLog({
     actorUserId: req.user!.id,
@@ -433,8 +438,11 @@ router.get('/proofs/:docId', async (req, res) => {
   });
 
   const plain = await readEncryptedFile(doc.storageKey, doc.encryptionIv, doc.encryptionTag);
+  const safeName = doc.originalFilename.replace(/["\r\n]/g, '_');
   res.setHeader('Content-Type', doc.mimeType);
-  res.setHeader('Content-Disposition', `inline; filename="${doc.originalFilename}"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
   return res.send(plain);
 });
 

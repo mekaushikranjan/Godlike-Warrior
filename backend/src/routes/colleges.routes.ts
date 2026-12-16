@@ -32,38 +32,60 @@ function slugify(input: string): string {
 // Search listed colleges that have no admin yet (PDF §2.2 step 3)
 router.get('/search-claimable', authenticate, async (req, res) => {
   const q = String(req.query.q || '').trim();
-  const colleges = await prisma.college.findMany({
-    where: {
-      adminUserId: null,
-      mergedIntoCollegeId: null,
-      ...(q
-        ? {
-            OR: [
-              { name: { contains: q, mode: 'insensitive' } },
-              { city: { contains: q, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
-    },
-    select: {
-      id: true,
-      name: true,
-      type: true,
-      affiliatedUniversity: true,
-      address: true,
-      city: true,
-      state: true,
-      pinCode: true,
-      officialWebsite: true,
-      officialEmailDomain: true,
-      registrationNumber: true,
-      principalName: true,
-      principalContact: true,
-      status: true,
-    },
-    take: 20,
-  });
-  return res.json({ colleges });
+  const searchFilter = q
+    ? {
+        OR: [
+          { name: { contains: q, mode: 'insensitive' as const } },
+          { city: { contains: q, mode: 'insensitive' as const } },
+        ],
+      }
+    : {};
+
+  const [colleges, alreadyRegistered] = await Promise.all([
+    prisma.college.findMany({
+      where: {
+        adminUserId: null,
+        mergedIntoCollegeId: null,
+        ...searchFilter,
+      },
+      select: {
+        id: true,
+        name: true,
+        type: true,
+        affiliatedUniversity: true,
+        address: true,
+        city: true,
+        state: true,
+        pinCode: true,
+        officialWebsite: true,
+        officialEmailDomain: true,
+        logoUrl: true,
+        registrationNumber: true,
+        principalName: true,
+        principalContact: true,
+        status: true,
+      },
+      take: 20,
+    }),
+    q
+      ? prisma.college.findMany({
+          where: {
+            adminUserId: { not: null },
+            mergedIntoCollegeId: null,
+            ...searchFilter,
+          },
+          select: {
+            id: true,
+            name: true,
+            city: true,
+            state: true,
+            status: true,
+          },
+          take: 10,
+        })
+      : Promise.resolve([]),
+  ]);
+  return res.json({ colleges, alreadyRegistered });
 });
 
 // Register or claim a college (PDF §2.2 & §2.3)
@@ -83,6 +105,30 @@ router.post('/register', authenticate, async (req, res) => {
     });
   }
 
+  const existingForUser = await prisma.college.findUnique({
+    where: { adminUserId: req.user!.id },
+  });
+
+  if (data.submitNow) {
+    const targetCollegeId = data.existingCollegeId || existingForUser?.id;
+    const uploadedDocs = targetCollegeId
+      ? await prisma.collegeDocument.findMany({
+          where: { collegeId: targetCollegeId },
+          select: { category: true },
+        })
+      : [];
+    const uploadedCategories = new Set(uploadedDocs.map((d) => d.category));
+    const requiredCategories = ['SIGNED_AUTHORISATION', 'ADMIN_GOVT_ID', 'ADMIN_COLLEGE_ID'];
+    const missingCategories = requiredCategories.filter((c) => !uploadedCategories.has(c));
+    if (missingCategories.length > 0) {
+      return res.status(400).json({
+        error:
+          'Save your draft and upload all 3 required documents (Signed Authorisation PDF, Government ID, and College ID) before submitting for review.',
+        missingCategories,
+      });
+    }
+  }
+
   let college;
   if (data.existingCollegeId) {
     const existing = await prisma.college.findUnique({ where: { id: data.existingCollegeId } });
@@ -95,6 +141,7 @@ router.post('/register', authenticate, async (req, res) => {
       data: {
         adminUserId: req.user!.id,
         status: data.submitNow ? 'SUBMITTED' : 'DRAFT',
+        ...(data.logoUrl ? { logoUrl: data.logoUrl } : {}),
         principalName: data.principalName,
         principalContact: data.principalContact,
         facultyAdvisorName: data.facultyAdvisorName || null,
@@ -102,9 +149,46 @@ router.post('/register', authenticate, async (req, res) => {
       },
     });
   } else {
-    const existingForUser = await prisma.college.findUnique({
-      where: { adminUserId: req.user!.id },
-    });
+    // Prevent duplicate registration if another Campus Admin is already assigned to this college
+    const duplicateConditions: any[] = [];
+    if (data.name && data.city) {
+      duplicateConditions.push({
+        AND: [
+          { name: { equals: data.name, mode: 'insensitive' } },
+          { city: { equals: data.city, mode: 'insensitive' } },
+        ],
+      });
+    } else if (data.name) {
+      duplicateConditions.push({ name: { equals: data.name, mode: 'insensitive' } });
+    }
+    if (data.officialEmailDomain) {
+      duplicateConditions.push({
+        officialEmailDomain: { equals: data.officialEmailDomain, mode: 'insensitive' },
+      });
+    }
+    if (data.registrationNumber) {
+      duplicateConditions.push({
+        registrationNumber: { equals: data.registrationNumber, mode: 'insensitive' },
+      });
+    }
+
+    if (duplicateConditions.length > 0) {
+      const takenCollege = await prisma.college.findFirst({
+        where: {
+          adminUserId: { not: null },
+          NOT: { adminUserId: req.user!.id },
+          mergedIntoCollegeId: null,
+          OR: duplicateConditions,
+        },
+        select: { id: true, name: true, city: true },
+      });
+      if (takenCollege) {
+        return res.status(409).json({
+          error: `${takenCollege.name}${takenCollege.city ? ` (${takenCollege.city})` : ''} is already registered with an assigned Campus Admin. Multiple Campus Admins cannot apply for the same college.`,
+        });
+      }
+    }
+
     if (existingForUser) {
       college = await prisma.college.update({
         where: { id: existingForUser.id },
@@ -118,6 +202,7 @@ router.post('/register', authenticate, async (req, res) => {
           pinCode: data.pinCode,
           officialWebsite: data.officialWebsite,
           officialEmailDomain: data.officialEmailDomain,
+          logoUrl: data.logoUrl || null,
           registrationNumber: data.registrationNumber || null,
           principalName: data.principalName,
           principalContact: data.principalContact,
@@ -141,6 +226,7 @@ router.post('/register', authenticate, async (req, res) => {
           pinCode: data.pinCode,
           officialWebsite: data.officialWebsite,
           officialEmailDomain: data.officialEmailDomain,
+          logoUrl: data.logoUrl || null,
           registrationNumber: data.registrationNumber || null,
           principalName: data.principalName,
           principalContact: data.principalContact,
@@ -243,11 +329,20 @@ router.post(
       },
     });
 
-    return res.status(201).json({ document: doc });
+    return res.status(201).json({
+      document: {
+        id: doc.id,
+        category: doc.category,
+        originalFilename: doc.originalFilename,
+        mimeType: doc.mimeType,
+        sizeBytes: doc.sizeBytes,
+        createdAt: doc.createdAt,
+      },
+    });
   }
 );
 
-// Decrypted document download — strictly restricted to uploader or Super Admin (PDF §7)
+// Decrypted document download — strictly restricted to uploader or 2FA-verified Super Admin (PDF §7)
 router.get('/documents/:docId', authenticate, async (req, res) => {
   const doc = await prisma.collegeDocument.findUnique({ where: { id: req.params.docId } });
   if (!doc) return res.status(404).json({ error: 'Document not found' });
@@ -259,10 +354,27 @@ router.get('/documents/:docId', authenticate, async (req, res) => {
       error: 'Documents are encrypted and visible only to Super Admin and the uploading admin.',
     });
   }
+  if (isSuperAdmin && !req.user!.totpVerified) {
+    return res.status(403).json({
+      error: 'Two-factor authentication (TOTP) is required to view encrypted documents.',
+    });
+  }
+
+  await recordAuditLog({
+    actorUserId: req.user!.id,
+    actorRole: req.user!.role,
+    action: 'COLLEGE_DOCUMENT_VIEWED',
+    entityType: 'CollegeDocument',
+    entityId: doc.id,
+    ipAddress: req.ip,
+  });
 
   const plain = await readEncryptedFile(doc.storageKey, doc.encryptionIv, doc.encryptionTag);
+  const safeName = doc.originalFilename.replace(/["\r\n]/g, '_');
   res.setHeader('Content-Type', doc.mimeType);
-  res.setHeader('Content-Disposition', `inline; filename="${doc.originalFilename}"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
   return res.send(plain);
 });
 
@@ -552,7 +664,7 @@ router.post(
         title: `College Registration: ${parsed.data.status}`,
         message: `${college.name} status updated to ${parsed.data.status}. Reason: ${parsed.data.reason}`,
         category: 'COLLEGE_REGISTRATION',
-        link: '/college-admin',
+        link: '/dashboard',
       });
     }
 

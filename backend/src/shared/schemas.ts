@@ -42,6 +42,7 @@ export const collegeRegistrationSchema = z
       .transform((v) => (v && !/^https?:\/\//i.test(v) ? `https://${v}` : v))
       .default(''),
     officialEmailDomain: z.string().trim().max(120).default(''),
+    logoUrl: z.string().trim().optional().nullable(),
     registrationNumber: z.string().trim().max(120).optional().nullable(),
     principalName: z.string().trim().max(120).default(''),
     principalContact: z.string().trim().max(120).default(''),
