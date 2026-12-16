@@ -36,15 +36,21 @@ export function AppShell({
 
   return (
     <SidebarContext.Provider value={{ sidebarOpen, setSidebarOpen, toggleSidebar }}>
-      {!isAuthPage && navbar}
-      <main
-        className={`flex min-h-screen flex-col transition-all duration-200 ${
-          !isAuthPage && sidebarOpen ? 'md:pl-[84px]' : 'md:pl-0'
-        }`}
-      >
-        <div className="flex-1">{children}</div>
-        {!isAuthPage && <Footer />}
-      </main>
+      {isAuthPage ? (
+        children
+      ) : (
+        <>
+          {navbar}
+          <main
+            className={`flex min-h-screen flex-col transition-all duration-200 ${
+              sidebarOpen ? 'md:pl-[84px]' : 'md:pl-0'
+            }`}
+          >
+            <div className="flex-1">{children}</div>
+            <Footer />
+          </main>
+        </>
+      )}
     </SidebarContext.Provider>
   );
 }

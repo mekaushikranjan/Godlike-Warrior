@@ -40,7 +40,7 @@ export default async function HomePage() {
 
         <div className="relative z-10 mx-auto flex max-w-5xl flex-col items-center space-y-6">
           <span className="rounded-md bg-[#c6a15b] px-4 py-1 text-xs font-bold uppercase tracking-widest text-black shadow">
-            {data?.activeSeason?.name ? `${data.activeSeason.name} • JULY 2027 – APRIL 2028` : 'JULY 2027 – APRIL 2028'}
+            {data?.activeSeason?.name || "INDIA'S OFFICIAL ESPORTS CIRCUIT"}
           </span>
 
           <h1 className="font-display text-5xl font-black italic uppercase leading-none tracking-tight drop-shadow-2xl sm:text-7xl md:text-8xl md:whitespace-nowrap">

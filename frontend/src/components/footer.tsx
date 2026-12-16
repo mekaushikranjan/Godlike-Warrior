@@ -27,17 +27,13 @@ const CIRCUIT_LINKS = [
   { label: 'Tournaments', href: '/tournaments' },
   { label: 'Official Games', href: '/games' },
   { label: 'About Circuit', href: '/about' },
-  { label: 'Player Dashboard', href: '/dashboard' },
-  { label: 'Player Profile', href: '/profile' },
-  { label: 'Campus Admin Application', href: '/apply-campus-admin' },
+  { label: 'Competition Pathway', href: '/about#pathway' },
 ];
 
 const GOVERNANCE_LINKS = [
   { label: 'Rules & Fair Play', href: '/about#guardrails' },
-  { label: 'Competition Pathway', href: '/about#pathway' },
   { label: 'DPDP Act & Data Privacy', href: '/about#guardrails' },
   { label: 'Frequently Asked Questions', href: '/about#faq' },
-  { label: 'Super Admin Console', href: '/super-admin' },
 ];
 
 export function Footer() {

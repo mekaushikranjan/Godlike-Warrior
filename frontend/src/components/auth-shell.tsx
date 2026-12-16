@@ -6,10 +6,10 @@ import { ArrowLeft } from 'lucide-react';
 
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative flex min-h-dvh w-full flex-col items-center justify-start overflow-x-hidden overflow-y-auto bg-[#0a0a0c] px-4 py-6 sm:justify-center sm:py-12 dark:bg-black">
+    <div className="fixed inset-0 flex h-dvh w-full flex-col items-center justify-center overflow-hidden overscroll-none bg-[#0a0a0c] px-4 py-3 sm:py-6 dark:bg-black">
       {/* Dark metallic sweeping ribbon backdrop */}
       <svg
-        className="pointer-events-none fixed inset-0 h-full w-full opacity-60"
+        className="pointer-events-none absolute inset-0 h-full w-full opacity-60"
         viewBox="0 0 1440 900"
         preserveAspectRatio="xMidYMid slice"
         aria-hidden="true"
@@ -51,18 +51,18 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
 
       <Link
         href="/"
-        className="relative z-20 mb-4 self-start inline-flex items-center gap-1.5 rounded-lg border border-neutral-800 bg-black/80 px-3 py-2 text-xs font-semibold text-neutral-200 backdrop-blur transition hover:bg-neutral-900 hover:text-white sm:fixed sm:left-5 sm:top-5 sm:mb-0"
+        className="fixed left-3 top-3 z-20 inline-flex items-center gap-1.5 rounded-lg border border-neutral-800 bg-black/80 px-2.5 py-1.5 text-[11px] font-semibold text-neutral-200 backdrop-blur transition hover:bg-neutral-900 hover:text-white sm:left-5 sm:top-5 sm:px-3 sm:py-2 sm:text-xs"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         Back to Home
       </Link>
 
-      <div className="relative z-10 my-auto w-full max-w-[480px] rounded-2xl border border-neutral-200 bg-white p-5 text-neutral-950 shadow-2xl dark:border-neutral-800 dark:bg-black dark:text-white sm:p-8">
-        <div className="mb-4 flex justify-center">
+      <div className="relative z-10 max-h-[calc(100dvh-4.5rem)] w-full max-w-[480px] overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-5 text-neutral-950 shadow-2xl dark:border-neutral-800 dark:bg-black dark:text-white sm:max-h-none sm:overflow-visible sm:p-8">
+        <div className="mb-3 flex justify-center sm:mb-4">
           <img
             src="/images/logo.jpg"
             alt="Godlike Warriors Logo"
-            className="h-16 w-16 rounded-xl bg-black p-1 object-contain"
+            className="h-12 w-12 rounded-xl bg-black p-1 object-contain sm:h-16 sm:w-16"
           />
         </div>
         {children}
