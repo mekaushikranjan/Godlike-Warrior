@@ -6,10 +6,10 @@ import { ArrowLeft } from 'lucide-react';
 
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#0a0a0c] px-4 py-12 dark:bg-black">
+    <div className="relative flex min-h-dvh w-full flex-col items-center justify-start overflow-x-hidden overflow-y-auto bg-[#0a0a0c] px-4 py-6 sm:justify-center sm:py-12 dark:bg-black">
       {/* Dark metallic sweeping ribbon backdrop */}
       <svg
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-60"
+        className="pointer-events-none fixed inset-0 h-full w-full opacity-60"
         viewBox="0 0 1440 900"
         preserveAspectRatio="xMidYMid slice"
         aria-hidden="true"
@@ -51,13 +51,13 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
 
       <Link
         href="/"
-        className="fixed left-5 top-5 z-20 inline-flex items-center gap-1.5 rounded-lg border border-neutral-800 bg-black/80 px-3 py-2 text-xs font-semibold text-neutral-200 backdrop-blur transition hover:bg-neutral-900 hover:text-white"
+        className="relative z-20 mb-4 self-start inline-flex items-center gap-1.5 rounded-lg border border-neutral-800 bg-black/80 px-3 py-2 text-xs font-semibold text-neutral-200 backdrop-blur transition hover:bg-neutral-900 hover:text-white sm:fixed sm:left-5 sm:top-5 sm:mb-0"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         Back to Home
       </Link>
 
-      <div className="relative z-10 w-full max-w-[480px] rounded-2xl border border-neutral-200 bg-white p-8 text-neutral-950 shadow-2xl dark:border-neutral-800 dark:bg-black dark:text-white">
+      <div className="relative z-10 my-auto w-full max-w-[480px] rounded-2xl border border-neutral-200 bg-white p-5 text-neutral-950 shadow-2xl dark:border-neutral-800 dark:bg-black dark:text-white sm:p-8">
         <div className="mb-4 flex justify-center">
           <img
             src="/images/logo.jpg"

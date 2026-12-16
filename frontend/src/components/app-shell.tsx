@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { Footer } from '@/components/footer';
 
 interface SidebarContextValue {
   sidebarOpen: boolean;
@@ -19,7 +20,7 @@ export function useSidebar() {
   return useContext(SidebarContext);
 }
 
-const AUTH_ROUTES = ['/login', '/signup'];
+const AUTH_ROUTES = ['/login', '/signup', '/register'];
 
 export function AppShell({
   navbar,
@@ -37,11 +38,12 @@ export function AppShell({
     <SidebarContext.Provider value={{ sidebarOpen, setSidebarOpen, toggleSidebar }}>
       {!isAuthPage && navbar}
       <main
-        className={`transition-all duration-200 ${
+        className={`flex min-h-screen flex-col transition-all duration-200 ${
           !isAuthPage && sidebarOpen ? 'md:pl-[84px]' : 'md:pl-0'
         }`}
       >
-        {children}
+        <div className="flex-1">{children}</div>
+        {!isAuthPage && <Footer />}
       </main>
     </SidebarContext.Provider>
   );
