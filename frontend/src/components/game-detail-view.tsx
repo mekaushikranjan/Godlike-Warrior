@@ -203,7 +203,7 @@ export function GameDetailView({
                   GodLike Warriors Circuit
                 </div>
                 <div className="font-display text-3xl font-black uppercase text-white">
-                  {game.name} • {game.shortCode}
+                  {game.name}
                 </div>
               </div>
               {game.logoUrl && (
@@ -294,25 +294,15 @@ export function GameDetailView({
           </Card>
         )}
 
-        {/* Active & Upcoming Tournaments */}
+        {/* Active Tournaments */}
         <section className="mt-14 space-y-5">
-          <div className="flex items-end justify-between gap-2">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-[#e0b86b]">
-                Open &amp; Upcoming
-              </span>
-              <h2 className="font-display text-3xl font-black uppercase tracking-tight">
-                Active {game.name} Tournaments
-              </h2>
-            </div>
-            <span className="text-xs font-semibold text-neutral-500">
-              {filteredActive.length} event{filteredActive.length === 1 ? '' : 's'}
-            </span>
-          </div>
+          <h2 className="font-display text-3xl font-black uppercase tracking-tight">
+            Active Tournaments
+          </h2>
 
           {filteredActive.length === 0 ? (
             <Card className="p-8 text-center text-sm text-neutral-500 dark:text-neutral-400">
-              No active or upcoming {game.name} tournaments for the selected season.
+              No active or upcoming tournaments for the selected season.
             </Card>
           ) : (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -323,25 +313,15 @@ export function GameDetailView({
           )}
         </section>
 
-        {/* Previous Tournaments Archive */}
+        {/* Previous Tournaments */}
         <section id="previous-tournaments" className="mt-14 space-y-5">
-          <div className="flex items-end justify-between gap-2">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-[#e0b86b]">
-                Archive &amp; Past Champions
-              </span>
-              <h2 className="font-display text-3xl font-black uppercase tracking-tight">
-                Previous {game.name} Tournaments
-              </h2>
-            </div>
-            <span className="text-xs font-semibold text-neutral-500">
-              {filteredPrevious.length} completed
-            </span>
-          </div>
+          <h2 className="font-display text-3xl font-black uppercase tracking-tight">
+            Previous Tournaments
+          </h2>
 
           {filteredPrevious.length === 0 ? (
             <Card className="p-8 text-center text-sm text-neutral-500 dark:text-neutral-400">
-              No completed {game.name} tournaments recorded yet for the selected year.
+              No completed tournaments recorded yet for the selected year.
             </Card>
           ) : (
             <div className="space-y-4">
