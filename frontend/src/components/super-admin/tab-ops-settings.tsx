@@ -294,7 +294,7 @@ export function SponsorsTab({
                     <img
                       src={sp.logoUrl}
                       alt={sp.companyName}
-                      className="h-12 w-16 shrink-0 rounded-lg border border-neutral-200 bg-black p-1 object-contain dark:border-neutral-800"
+                      className="h-12 w-16 shrink-0 rounded-lg border border-neutral-200 bg-black p-1 object-contain dark:border-neutral-800" loading="lazy" decoding="async"
                     />
                   )}
                   <div>
@@ -523,7 +523,7 @@ export function ContentTab({
                     <img
                       src={previewUrl}
                       alt={slot.label}
-                      className="h-full w-full object-cover object-top"
+                      className="h-full w-full object-cover object-top" loading="lazy" decoding="async"
                     />
                     <span className="absolute left-2 top-2 rounded bg-black/75 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#f3d383]">
                       {slot.group}

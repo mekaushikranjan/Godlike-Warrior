@@ -130,7 +130,7 @@ export function Navbar() {
           <img
             src="/images/logo.jpg"
             alt="Godlike Warriors Logo"
-            className="h-14 w-14 object-contain"
+            className="h-14 w-14 object-contain" decoding="async"
           />
         </Link>
 
@@ -235,7 +235,7 @@ export function Navbar() {
             <img
               src="/images/logo.jpg"
               alt="Godlike Warriors Logo"
-              className="h-9 w-9 rounded-md bg-black object-contain"
+              className="h-9 w-9 rounded-md bg-black object-contain" decoding="async"
             />
             <span>
               GODLIKE <span className="text-[#c6a15b]">WARRIORS</span>
@@ -270,7 +270,7 @@ export function Navbar() {
                 <img
                   src="/images/logo.jpg"
                   alt="Godlike Warriors Logo"
-                  className="h-8 w-8 rounded bg-black object-contain"
+                  className="h-8 w-8 rounded bg-black object-contain" decoding="async"
                 />
                 <span>
                   GODLIKE <span className="text-[#c6a15b]">WARRIORS</span>

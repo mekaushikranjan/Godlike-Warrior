@@ -27,7 +27,7 @@ export default async function GamesIndexPage() {
         <img
           src="/images/hero-banner.jpg"
           alt="Official Games"
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-50"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-50" loading="lazy" decoding="async"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/65 to-black/40" />
 
@@ -64,7 +64,7 @@ export default async function GamesIndexPage() {
                           <img
                             src={g.logoUrl}
                             alt={g.name}
-                            className="h-16 w-16 shrink-0 rounded-xl border border-neutral-200 bg-neutral-950 p-1.5 object-contain dark:border-neutral-800"
+                            className="h-16 w-16 shrink-0 rounded-xl border border-neutral-200 bg-neutral-950 p-1.5 object-contain dark:border-neutral-800" loading="lazy" decoding="async"
                           />
                         ) : (
                           <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-black font-display text-xl font-black text-[#f3d383]">

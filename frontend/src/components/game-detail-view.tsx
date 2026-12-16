@@ -76,7 +76,7 @@ export function GameDetailView({
         <img
           src={game.bannerUrl || '/images/hero-banner.jpg'}
           alt={game.name}
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-75"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-75" loading="lazy" decoding="async"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/45 to-black/65" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/35" />
@@ -123,7 +123,7 @@ export function GameDetailView({
               <img
                 src={game.logoUrl}
                 alt={game.name}
-                className="h-14 w-14 shrink-0 rounded-xl border border-neutral-200 bg-neutral-950 p-1.5 object-contain dark:border-neutral-800"
+                className="h-14 w-14 shrink-0 rounded-xl border border-neutral-200 bg-neutral-950 p-1.5 object-contain dark:border-neutral-800" loading="lazy" decoding="async"
               />
             ) : (
               <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-black font-display text-xl font-black text-[#f3d383]">
@@ -194,7 +194,7 @@ export function GameDetailView({
             <img
               src="/images/about-stage-team.jpg"
               alt={`${game.name} GodLike Warriors Stage`}
-              className="aspect-[16/10] w-full object-cover opacity-80"
+              className="aspect-[16/10] w-full object-cover opacity-80" loading="lazy" decoding="async"
             />
             <div className="absolute inset-0 bg-gradient-to-tr from-black/85 via-black/25 to-transparent" />
             <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4">
@@ -210,7 +210,7 @@ export function GameDetailView({
                 <img
                   src={game.logoUrl}
                   alt={game.name}
-                  className="h-12 w-12 rounded-xl border border-white/20 bg-black/80 p-1.5 object-contain backdrop-blur-sm"
+                  className="h-12 w-12 rounded-xl border border-white/20 bg-black/80 p-1.5 object-contain backdrop-blur-sm" loading="lazy" decoding="async"
                 />
               )}
             </div>

@@ -257,7 +257,7 @@ export function SuperAdminConsole({ initialTab = 'overview' }: { initialTab?: Ad
         <img
           src="/images/banners/finals-gold.jpg"
           alt="GodLike Warriors Operations"
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-55"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-55" loading="lazy" decoding="async"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/65 to-black/40" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
@@ -354,7 +354,7 @@ export function SuperAdminConsole({ initialTab = 'overview' }: { initialTab?: Ad
                   <img
                     src={qrData.qrCodeDataUrl}
                     alt="TOTP QR Code"
-                    className="mx-auto h-40 w-40 rounded-lg bg-white p-2"
+                    className="mx-auto h-40 w-40 rounded-lg bg-white p-2" loading="lazy" decoding="async"
                   />
                 )}
                 <div className="break-all text-center font-mono text-[11px]">

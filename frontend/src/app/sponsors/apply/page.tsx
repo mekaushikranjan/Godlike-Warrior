@@ -440,7 +440,7 @@ function SponsorApplyContent() {
                       <img
                         src={form.logoUrl}
                         alt="Logo preview"
-                        className="h-10 w-16 rounded-lg border border-neutral-200 bg-black p-1 object-contain dark:border-neutral-800"
+                        className="h-10 w-16 rounded-lg border border-neutral-200 bg-black p-1 object-contain dark:border-neutral-800" loading="lazy" decoding="async"
                       />
                     )}
                   </div>

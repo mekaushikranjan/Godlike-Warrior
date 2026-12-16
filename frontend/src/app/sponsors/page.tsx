@@ -68,7 +68,7 @@ export default function SponsorsPage() {
         <img
           src="/images/hero-banner.jpg"
           alt="Sponsor GodLike Warriors"
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-45"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-45" loading="lazy" decoding="async"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/40" />
 
@@ -143,7 +143,7 @@ export default function SponsorsPage() {
                         <img
                           src={s.logoUrl}
                           alt={s.companyName}
-                          className="h-14 w-24 rounded-xl border border-neutral-200 bg-black p-1.5 object-contain dark:border-neutral-800"
+                          className="h-14 w-24 rounded-xl border border-neutral-200 bg-black p-1.5 object-contain dark:border-neutral-800" loading="lazy" decoding="async"
                         />
                       ) : (
                         <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-black font-display text-lg font-black text-[#f3d383]">

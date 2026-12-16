@@ -149,7 +149,7 @@ export function CollegeDirectorySection({
                       <img
                         src={college.logoUrl}
                         alt={`${college.name} logo`}
-                        className="h-14 w-14 shrink-0 rounded-xl border border-neutral-200 bg-black p-1 object-contain dark:border-neutral-800"
+                        className="h-14 w-14 shrink-0 rounded-xl border border-neutral-200 bg-black p-1 object-contain dark:border-neutral-800" loading="lazy" decoding="async"
                       />
                     ) : (
                       <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-neutral-800 bg-black font-display text-lg font-black text-[#f3d383]">

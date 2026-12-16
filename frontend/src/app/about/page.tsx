@@ -118,7 +118,7 @@ export default async function AboutPage() {
         <img
           src={aboutImages.heroBanner || '/images/hero-banner.jpg'}
           alt="GodLike Warriors Championship Stage"
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-55"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-55" loading="lazy" decoding="async"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 to-black/35" />
 
@@ -147,7 +147,7 @@ export default async function AboutPage() {
             <img
               src={aboutImages.beat1Stage || '/images/about-stage-team.jpg'}
               alt="GodLike Warriors championship stage"
-              className="aspect-[16/10] w-full object-cover"
+              className="aspect-[16/10] w-full object-cover" loading="lazy" decoding="async"
             />
           </div>
 
@@ -209,7 +209,7 @@ export default async function AboutPage() {
             <img
               src={aboutImages.beat2Ops || '/images/about-organisers-ops.jpg'}
               alt="Tournament operations managers reviewing live brackets"
-              className="aspect-[16/10] w-full object-cover"
+              className="aspect-[16/10] w-full object-cover" loading="lazy" decoding="async"
             />
           </div>
         </section>
@@ -220,7 +220,7 @@ export default async function AboutPage() {
             <img
               src={aboutImages.beat3Arena || '/images/hero-banner.jpg'}
               alt="GodLike Warriors Pan-India Esports Arena"
-              className="aspect-[16/10] w-full object-cover"
+              className="aspect-[16/10] w-full object-cover" loading="lazy" decoding="async"
             />
           </div>
 
@@ -271,7 +271,7 @@ export default async function AboutPage() {
             <img
               src={aboutImages.beat4Perks || '/images/about-stage-team.jpg'}
               alt="GodLike Warriors National Championship Stage"
-              className="aspect-[16/10] w-full object-cover"
+              className="aspect-[16/10] w-full object-cover" loading="lazy" decoding="async"
             />
           </div>
         </section>
@@ -303,7 +303,7 @@ export default async function AboutPage() {
                   <img
                     src={aboutImages[member.key] || member.image}
                     alt={member.name}
-                    className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                    className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105" loading="lazy" decoding="async"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />
                   <div className="absolute inset-x-5 bottom-4">

@@ -68,7 +68,7 @@ export default function TournamentsPage() {
         <img
           src="/images/banners/arena-crimson.jpg"
           alt="Godlike Warriors Tournaments Arena"
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-50"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-50" loading="lazy" decoding="async"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/65 to-black/45" />
 

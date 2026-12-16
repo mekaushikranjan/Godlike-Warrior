@@ -263,7 +263,7 @@ export default function ProfilePage() {
         <img
           src="/images/banners/finals-gold.jpg"
           alt="GodLike Warriors Profile"
-          className="absolute inset-0 h-full w-full object-cover opacity-30"
+          className="absolute inset-0 h-full w-full object-cover opacity-30" loading="lazy" decoding="async"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-black via-black/85 to-black/65" />
 
@@ -996,7 +996,7 @@ export default function ProfilePage() {
                             <img
                               src={gp.game.logoUrl}
                               alt={gp.game.name}
-                              className="h-9 w-9 rounded-lg border border-neutral-200 bg-neutral-950 p-1 object-contain dark:border-neutral-800"
+                              className="h-9 w-9 rounded-lg border border-neutral-200 bg-neutral-950 p-1 object-contain dark:border-neutral-800" loading="lazy" decoding="async"
                             />
                           )}
                           <div>

@@ -36,7 +36,7 @@ export function TournamentCard({ tournament: t }: { tournament: any }) {
         <img
           src={banner}
           alt={t.name}
-          className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+          className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105" loading="lazy" decoding="async"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-black/20" />
 
@@ -53,7 +53,7 @@ export function TournamentCard({ tournament: t }: { tournament: any }) {
               <img
                 src={t.game.logoUrl}
                 alt={t.game.name}
-                className="h-5 w-5 rounded bg-black/80 p-0.5 object-contain ring-1 ring-white/25"
+                className="h-5 w-5 rounded bg-black/80 p-0.5 object-contain ring-1 ring-white/25" loading="lazy" decoding="async"
               />
             )}
             <span>{t.game?.name || 'Esports'}</span>

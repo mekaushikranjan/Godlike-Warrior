@@ -410,7 +410,7 @@ export function TournamentsTab({
                 <img
                   src={createForm.bannerUrl}
                   alt="Poster preview"
-                  className="h-10 w-20 rounded-lg border border-neutral-200 object-cover dark:border-neutral-800"
+                  className="h-10 w-20 rounded-lg border border-neutral-200 object-cover dark:border-neutral-800" loading="lazy" decoding="async"
                 />
               )}
             </div>
@@ -439,7 +439,7 @@ export function TournamentsTab({
                   <img
                     src={t.bannerUrl}
                     alt={t.name}
-                    className="h-14 w-24 shrink-0 rounded-lg border border-neutral-200 object-cover dark:border-neutral-800"
+                    className="h-14 w-24 shrink-0 rounded-lg border border-neutral-200 object-cover dark:border-neutral-800" loading="lazy" decoding="async"
                   />
                 ) : (
                   <div className="flex h-14 w-24 shrink-0 items-center justify-center rounded-lg border border-dashed border-neutral-300 text-neutral-400 dark:border-neutral-800">
@@ -452,7 +452,7 @@ export function TournamentsTab({
                       <img
                         src={t.game.logoUrl}
                         alt={t.game.name}
-                        className="h-5 w-5 rounded object-cover"
+                        className="h-5 w-5 rounded object-cover" loading="lazy" decoding="async"
                       />
                     ) : (
                       <Trophy className="h-4 w-4 text-[#c6a15b]" />
@@ -1017,7 +1017,7 @@ export function GamesSeasonsTab({
                     <img
                       src={gameForm.logoUrl}
                       alt="Game logo preview"
-                      className="h-10 w-10 rounded-lg border border-neutral-200 object-cover dark:border-neutral-800"
+                      className="h-10 w-10 rounded-lg border border-neutral-200 object-cover dark:border-neutral-800" loading="lazy" decoding="async"
                     />
                   )}
                 </div>
@@ -1039,7 +1039,7 @@ export function GamesSeasonsTab({
                     <img
                       src={gameForm.bannerUrl}
                       alt="Game banner preview"
-                      className="h-10 w-16 rounded-lg border border-neutral-200 object-cover dark:border-neutral-800"
+                      className="h-10 w-16 rounded-lg border border-neutral-200 object-cover dark:border-neutral-800" loading="lazy" decoding="async"
                     />
                   )}
                 </div>
@@ -1061,7 +1061,7 @@ export function GamesSeasonsTab({
                     <img
                       src={g.logoUrl}
                       alt={g.name}
-                      className="h-8 w-8 rounded-lg border border-neutral-200 object-cover dark:border-neutral-800"
+                      className="h-8 w-8 rounded-lg border border-neutral-200 object-cover dark:border-neutral-800" loading="lazy" decoding="async"
                     />
                   ) : (
                     <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-neutral-100 text-[10px] font-bold text-neutral-500 dark:bg-neutral-900">

@@ -61,7 +61,7 @@ export default function TournamentDetailPage() {
         <img
           src={banner}
           alt={tournament.name}
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-45"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-45" loading="lazy" decoding="async"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-black/50" />
 
@@ -72,7 +72,7 @@ export default function TournamentDetailPage() {
                 <img
                   src={tournament.game.logoUrl}
                   alt={tournament.game.name}
-                  className="h-6 w-6 rounded-md object-cover ring-1 ring-[#c6a15b]/40"
+                  className="h-6 w-6 rounded-md object-cover ring-1 ring-[#c6a15b]/40" loading="lazy" decoding="async"
                 />
               )}
               <span>
@@ -150,7 +150,7 @@ export default function TournamentDetailPage() {
                       <img
                         src={sp.logoUrl}
                         alt={sp.companyName}
-                        className="h-10 w-14 shrink-0 rounded-lg bg-black p-1 object-contain"
+                        className="h-10 w-14 shrink-0 rounded-lg bg-black p-1 object-contain" loading="lazy" decoding="async"
                       />
                     ) : (
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-black font-display text-xs font-black text-[#f3d383]">

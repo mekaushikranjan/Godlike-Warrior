@@ -268,7 +268,7 @@ export default function ApplyCampusAdminPage() {
         <img
           src="/images/hero-banner.jpg"
           alt="GodLike Warriors Institutional Onboarding"
-          className="absolute inset-0 h-full w-full object-cover opacity-35"
+          className="absolute inset-0 h-full w-full object-cover opacity-35" loading="lazy" decoding="async"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-black via-black/85 to-black/65" />
 
@@ -594,7 +594,7 @@ export default function ApplyCampusAdminPage() {
                         <img
                           src={form.logoUrl}
                           alt="College logo preview"
-                          className="h-10 w-10 rounded-lg border border-neutral-200 bg-black object-contain p-0.5 dark:border-neutral-800"
+                          className="h-10 w-10 rounded-lg border border-neutral-200 bg-black object-contain p-0.5 dark:border-neutral-800" loading="lazy" decoding="async"
                         />
                       )}
                     </div>

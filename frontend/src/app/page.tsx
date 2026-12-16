@@ -50,7 +50,7 @@ export default async function HomePage() {
         <img
           src="/images/hero-banner.jpg"
           alt="Godlike Warriors Arena"
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-90"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-90" decoding="async"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/35 to-black/85" />
 
@@ -183,7 +183,7 @@ export default async function HomePage() {
                         <img
                           src={g.logoUrl}
                           alt={g.name}
-                          className="h-12 w-12 shrink-0 rounded-xl border border-neutral-200 bg-neutral-950 p-1.5 object-contain dark:border-neutral-800"
+                          className="h-12 w-12 shrink-0 rounded-xl border border-neutral-200 bg-neutral-950 p-1.5 object-contain dark:border-neutral-800" loading="lazy" decoding="async"
                         />
                       ) : (
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-neutral-800 bg-black font-display text-base font-black text-[#f3d383]">

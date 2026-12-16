@@ -94,7 +94,7 @@ export default function SponsorTrackerPage() {
               <img
                 src={app.logoUrl}
                 alt={app.companyName}
-                className="h-14 w-20 rounded-xl border border-neutral-200 bg-black p-1 object-contain dark:border-neutral-800"
+                className="h-14 w-20 rounded-xl border border-neutral-200 bg-black p-1 object-contain dark:border-neutral-800" loading="lazy" decoding="async"
               />
             )}
             <div>

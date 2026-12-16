@@ -158,7 +158,7 @@ export default function DashboardPage() {
         <img
           src="/images/banners/arena-crimson.jpg"
           alt="GodLike Warriors Arena"
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-75"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-75" loading="lazy" decoding="async"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/40 to-black/20" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/30" />
@@ -695,7 +695,7 @@ export default function DashboardPage() {
                           <img
                             src={gp.game.logoUrl}
                             alt={gp.game.name}
-                            className="h-7 w-7 shrink-0 rounded-md border border-neutral-200 bg-neutral-950 p-0.5 object-contain dark:border-neutral-800"
+                            className="h-7 w-7 shrink-0 rounded-md border border-neutral-200 bg-neutral-950 p-0.5 object-contain dark:border-neutral-800" loading="lazy" decoding="async"
                           />
                         )}
                         <div className="min-w-0">

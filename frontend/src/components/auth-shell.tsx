@@ -62,7 +62,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           <img
             src="/images/logo.jpg"
             alt="Godlike Warriors Logo"
-            className="h-12 w-12 rounded-xl bg-black p-1 object-contain sm:h-16 sm:w-16"
+            className="h-12 w-12 rounded-xl bg-black p-1 object-contain sm:h-16 sm:w-16" decoding="async"
           />
         </div>
         {children}
