@@ -1,0 +1,77 @@
+'use client';
+
+import React, { useState } from 'react';
+import { apiFetch } from '@/lib/api';
+
+export function SubscribeBanner() {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function handleSubscribe(e: React.FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    setMsg(null);
+    setLoading(true);
+    try {
+      await apiFetch('/auth/otp/request', {
+        method: 'POST',
+        body: JSON.stringify({ identifier: email, channel: 'EMAIL' }),
+      });
+      setMsg('Subscribed! Check your inbox for tournament updates and verification.');
+      setEmail('');
+    } catch (error: any) {
+      setErr(error.message || 'Unable to subscribe right now.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 -mt-8 relative z-20">
+      <div className="rounded-2xl border border-neutral-200 bg-white px-6 py-5 shadow-lg dark:border-neutral-800 dark:bg-black">
+        <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
+          <div>
+            <h2 className="font-display text-xl font-extrabold uppercase tracking-wide text-neutral-950 dark:text-white">
+              DON&apos;T MISS A THING!
+            </h2>
+            <p className="text-sm text-neutral-700 dark:text-neutral-200">
+              Get our latest season schedules, qualifier dates, and tournament updates directly to your inbox.
+            </p>
+          </div>
+
+          {!open ? (
+            <button
+              onClick={() => setOpen(true)}
+              className="gold-gradient shrink-0 rounded-lg px-6 py-3 text-xs font-bold uppercase tracking-wider text-white shadow transition-all cursor-pointer"
+            >
+              SUBSCRIBE NOW
+            </button>
+          ) : (
+            <form onSubmit={handleSubscribe} className="flex w-full max-w-md flex-col gap-2 sm:flex-row">
+              <input
+                type="email"
+                required
+                placeholder="you@college.edu.in"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-950 focus:border-amber-600 focus:outline-none dark:border-neutral-700 dark:bg-black dark:text-white dark:placeholder:text-neutral-400"
+              />
+              <button
+                type="submit"
+                disabled={loading}
+                className="gold-gradient shrink-0 rounded-lg px-5 py-2 text-xs font-bold uppercase tracking-wider text-white cursor-pointer disabled:opacity-50"
+              >
+                {loading ? 'Sending...' : 'Confirm'}
+              </button>
+            </form>
+          )}
+        </div>
+        {msg && <p className="mt-2 text-xs font-medium text-emerald-500">{msg}</p>}
+        {err && <p className="mt-2 text-xs font-medium text-rose-500">{err}</p>}
+      </div>
+    </div>
+  );
+}

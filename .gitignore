@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.next-dev/
+dist/
+.env
+.env.local
+backend/.env
+frontend/.env
+frontend/.env.local
+backend/.encrypted-storage/
+*.log
+*.tsbuildinfo
+.DS_Store

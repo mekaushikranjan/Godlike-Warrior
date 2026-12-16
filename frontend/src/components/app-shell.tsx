@@ -1,0 +1,48 @@
+'use client';
+
+import React, { createContext, useContext, useState } from 'react';
+import { usePathname } from 'next/navigation';
+
+interface SidebarContextValue {
+  sidebarOpen: boolean;
+  setSidebarOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  toggleSidebar: () => void;
+}
+
+const SidebarContext = createContext<SidebarContextValue>({
+  sidebarOpen: true,
+  setSidebarOpen: () => {},
+  toggleSidebar: () => {},
+});
+
+export function useSidebar() {
+  return useContext(SidebarContext);
+}
+
+const AUTH_ROUTES = ['/login', '/signup'];
+
+export function AppShell({
+  navbar,
+  children,
+}: {
+  navbar: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const toggleSidebar = () => setSidebarOpen((prev) => !prev);
+  const isAuthPage = AUTH_ROUTES.some((route) => pathname.startsWith(route));
+
+  return (
+    <SidebarContext.Provider value={{ sidebarOpen, setSidebarOpen, toggleSidebar }}>
+      {!isAuthPage && navbar}
+      <main
+        className={`transition-all duration-200 ${
+          !isAuthPage && sidebarOpen ? 'md:pl-[84px]' : 'md:pl-0'
+        }`}
+      >
+        {children}
+      </main>
+    </SidebarContext.Provider>
+  );
+}

@@ -1,0 +1,699 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL_POOLED")
+  directUrl = env("DATABASE_URL")
+}
+
+enum UserRole {
+  VISITOR
+  PLAYER
+  COLLEGE_ADMIN
+  SUPER_ADMIN
+  CITY_ADMIN
+  STATE_ADMIN
+  NATIONAL_ADMIN
+  REFEREE
+  MODERATOR
+  SPONSOR_MANAGER
+  CONTENT_MANAGER
+  SUPPORT_AGENT
+}
+
+enum RegistrationStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  NEEDS_INFORMATION
+  APPROVED
+  REJECTED
+  SUSPENDED
+  RENEWAL_DUE
+}
+
+enum CollegeType {
+  UNIVERSITY
+  COLLEGE
+  INSTITUTE
+  POLYTECHNIC
+}
+
+enum PlayerVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  SUSPENDED
+}
+
+enum SeasonStatus {
+  PLANNING
+  CONFIRMED
+  PUBLISHED
+  RUNNING
+  COMPLETED
+}
+
+enum TournamentLevel {
+  CAMPUS
+  COLLEGE
+  CITY
+  STATE
+  NATIONAL
+}
+
+enum TournamentType {
+  OPEN
+  PIPELINE
+}
+
+enum EntryStatus {
+  PENDING
+  APPROVED
+  WAITLISTED
+  REJECTED
+  WITHDRAWN
+  QUALIFIED_OFFERED
+  QUALIFIED_ACCEPTED
+  QUALIFIED_DECLINED
+}
+
+enum MatchStatus {
+  SCHEDULED
+  LIVE
+  PENDING_PROOF
+  COMPLETED
+  LOCKED
+  DISPUTED
+}
+
+enum DisputeStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum SponsorStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  ACTIVE
+  EXPIRED
+}
+
+model User {
+  id                  String    @id @default(cuid())
+  email               String?   @unique
+  phone               String?   @unique
+  name                String
+  passwordHash        String?
+  oauthProvider       String?
+  oauthProviderId     String?
+  role                UserRole  @default(PLAYER)
+  customPermissions   String[]  @default([])
+  isActive            Boolean   @default(true)
+  isSuspended         Boolean   @default(false)
+  suspendedReason     String?
+  totpEnabled         Boolean   @default(false)
+  totpSecretEncrypted String?
+  lastLoginAt         DateTime?
+  lastAccessReviewAt  DateTime?
+  displayName         String?
+  dateOfBirth         DateTime?
+  gender              String?
+  city                String?
+  state               String?
+  course              String?
+  yearOfStudy         String?
+  enrollmentNumber    String?
+  socialLinks         Json      @default("{}")
+  guardianName        String?
+  guardianPhone       String?
+  guardianConsentGiven Boolean  @default(false)
+  acceptedFairPlay    Boolean   @default(false)
+  emailVerified       Boolean   @default(false)
+  phoneVerified       Boolean   @default(false)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  collegeAdminOf      College?  @relation("PrimaryCollegeAdmin")
+  playerProfile       Player?   @relation("UserPlayerProfile")
+  playerDocuments     PlayerDocument[]
+  playerGames         PlayerGameProfile[]
+  collegeRegistrations CollegeRegistration[] @relation("SubmittedRegistrations")
+  reviewedColleges    CollegeRegistration[] @relation("ReviewedRegistrations")
+  uploadedDocs        CollegeDocument[]
+  auditLogs           AuditLog[]
+  notifications       Notification[]
+  scoreProposals      ScoreCorrectionRequest[] @relation("ProposedCorrections")
+  scoreApprovals      ScoreCorrectionRequest[] @relation("ApprovedCorrections")
+  disputesRaised      Dispute[] @relation("RaisedDisputes")
+  disputesRuled       Dispute[] @relation("RuledDisputes")
+  announcements       Announcement[]
+}
+
+model OtpCode {
+  id         String   @id @default(cuid())
+  identifier String
+  channel    String
+  codeHash   String
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime @default(now())
+
+  @@index([identifier, createdAt])
+}
+
+model College {
+  id                     String             @id @default(cuid())
+  slug                   String             @unique
+  name                   String
+  type                   CollegeType        @default(COLLEGE)
+  affiliatedUniversity   String
+  address                String
+  city                   String
+  state                  String
+  pinCode                String
+  officialWebsite        String
+  officialEmailDomain    String
+  registrationNumber     String?
+  principalName          String
+  principalContact       String
+  facultyAdvisorName     String?
+  facultyAdvisorContact  String?
+  description            String?
+  logoUrl                String?
+  bannerUrl              String?
+  socialLinks            Json               @default("{}")
+  publicContactEmail     String?
+  publicContactPhone     String?
+  status                 RegistrationStatus @default(DRAFT)
+  isPublicLive           Boolean            @default(false)
+  authorisationValidUntil DateTime?
+  mergedIntoCollegeId    String?
+  adminUserId            String?            @unique
+  adminUser              User?              @relation("PrimaryCollegeAdmin", fields: [adminUserId], references: [id])
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  registrations          CollegeRegistration[]
+  documents              CollegeDocument[]
+  changeRequests         CollegeChangeRequest[]
+  seasonConfirmations    CollegeSeasonConfirmation[]
+  players                Player[]
+  teams                  Team[]
+  tournamentEntries      TournamentEntry[]
+  hostedTournaments      Tournament[]
+  announcements          Announcement[]
+}
+
+model CollegeRegistration {
+  id                    String             @id @default(cuid())
+  collegeId             String
+  college               College            @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  submittedByUserId     String
+  submittedBy           User               @relation("SubmittedRegistrations", fields: [submittedByUserId], references: [id])
+  reviewedByUserId      String?
+  reviewedBy            User?              @relation("ReviewedRegistrations", fields: [reviewedByUserId], references: [id])
+  status                RegistrationStatus @default(DRAFT)
+  preferredGames        String[]           @default([])
+  adminName             String
+  adminDesignation      String
+  adminOfficialEmail    String
+  adminPhone            String
+  acceptedCodeOfConduct Boolean            @default(false)
+  acceptedDataProtection Boolean           @default(false)
+  acceptedPlatformTerms Boolean            @default(false)
+  decisionReason        String?
+  submittedAt           DateTime?
+  reviewedAt            DateTime?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+}
+
+model CollegeDocument {
+  id               String   @id @default(cuid())
+  collegeId        String
+  college          College  @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  uploadedByUserId String
+  uploadedBy       User     @relation(fields: [uploadedByUserId], references: [id])
+  category         String   // ADMIN_GOVT_ID | ADMIN_COLLEGE_ID | SIGNED_AUTHORISATION | PLAYER_ID
+  originalFilename String
+  mimeType         String
+  sizeBytes        Int
+  storageKey       String
+  encryptionIv     String
+  encryptionTag    String
+  createdAt        DateTime @default(now())
+}
+
+model CollegeChangeRequest {
+  id              String   @id @default(cuid())
+  collegeId       String
+  college         College  @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  requestedFields Json
+  reason          String
+  status          String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  reviewedBy      String?
+  reviewReason    String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model CollegeSeasonConfirmation {
+  id                  String   @id @default(cuid())
+  collegeId           String
+  college             College  @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  seasonId            String
+  season              Season   @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  confirmedByUserId   String
+  authorisationValid  Boolean  @default(true)
+  confirmedAt         DateTime @default(now())
+
+  @@unique([collegeId, seasonId])
+}
+
+model Player {
+  id                 String                   @id @default(cuid())
+  userId             String?                  @unique
+  user               User?                    @relation("UserPlayerProfile", fields: [userId], references: [id], onDelete: SetNull)
+  collegeId          String
+  college            College                  @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  fullName           String
+  displayName        String?
+  email              String
+  phone              String?
+  studentRollNumber  String?
+  course             String?
+  yearOfStudy        String?
+  city               String?
+  state              String?
+  gameIds            Json                     @default("{}") // { "valorant": "Player#IND", ... }
+  inGameRoles        Json                     @default("{}")
+  verificationStatus PlayerVerificationStatus @default(PENDING)
+  verificationReason String?
+  idProofStorageKey  String?
+  isSuspended        Boolean                  @default(false)
+  suspendedReason    String?
+  mergedIntoPlayerId String?
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+
+  teamMemberships    TeamMember[]
+  ledTeams           Team[]                   @relation("TeamLeader")
+
+  @@index([collegeId, verificationStatus])
+}
+
+model PlayerDocument {
+  id                 String    @id @default(cuid())
+  userId             String
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category           String    // GOVT_ID | COLLEGE_ID | SELFIE_WITH_ID | GUARDIAN_CONSENT
+  originalFilename   String
+  mimeType           String
+  sizeBytes          Int
+  sha256Hash         String?
+  storageKey         String
+  encryptionIv       String
+  encryptionTag      String
+  consentAccepted    Boolean   @default(false)
+  status             String    @default("SUBMITTED") // SUBMITTED | VERIFIED | REJECTED | EXPIRED
+  rejectionReason    String?
+  retentionExpiresAt DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([userId, category])
+}
+
+model PlayerGameProfile {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId          String
+  game            Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  inGameId        String
+  inGameName      String
+  serverRegion    String?
+  platform        String   @default("PC") // MOBILE | PC | CONSOLE
+  currentRank     String?
+  yearsExperience Int?
+  primaryRole     String?
+  secondaryRole   String?
+  screenshotKey   String?
+  screenshotIv    String?
+  screenshotTag   String?
+  status          String   @default("UNVERIFIED") // UNVERIFIED | VERIFIED | NEEDS_UPDATE | REJECTED | LOCKED
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([gameId, inGameId])
+  @@unique([userId, gameId])
+}
+
+model Team {
+  id             String       @id @default(cuid())
+  collegeId      String
+  college        College      @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  gameId         String
+  game           Game         @relation(fields: [gameId], references: [id])
+  name           String
+  joinCode       String?      @unique
+  description    String?
+  logoUrl        String?
+  leaderPlayerId String?
+  leaderPlayer   Player?      @relation("TeamLeader", fields: [leaderPlayerId], references: [id])
+  isApproved     Boolean      @default(true)
+  rosterLocked   Boolean      @default(false)
+  isDisbanded    Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  members        TeamMember[]
+  entries        TournamentEntry[]
+  matchesAsA     Match[]      @relation("MatchTeamA")
+  matchesAsB     Match[]      @relation("MatchTeamB")
+  matchesWon     Match[]      @relation("MatchWinner")
+}
+
+model TeamMember {
+  id         String   @id @default(cuid())
+  teamId     String
+  team       Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  playerId   String
+  player     Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  slotType   String   @default("STARTER") // STARTER | SUBSTITUTE
+  status     String   @default("ACTIVE") // INVITED | REQUESTED | ACTIVE | SUBSTITUTE | LEFT | REMOVED | LOCKED
+  inGameRole String?
+  createdAt  DateTime @default(now())
+
+  @@unique([teamId, playerId])
+}
+
+model Game {
+  id               String               @id @default(cuid())
+  slug             String               @unique
+  name             String
+  shortCode        String
+  logoUrl          String?
+  bannerUrl        String?
+  teamSize         Int                  @default(5)
+  substitutesCount Int                  @default(2)
+  inGameRoles      Json                 @default("[]")
+  statFields       Json                 @default("[]")
+  mapsAndModes     Json                 @default("[]")
+  formats          Json                 @default("[\"SINGLE_ELIMINATION\",\"DOUBLE_ELIMINATION\"]")
+  scoringConfig    Json                 @default("{}")
+  rulesMarkdown    String               @default("")
+  isRetired        Boolean              @default(false)
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  templates        TournamentTemplate[]
+  teams            Team[]
+  tournaments      Tournament[]
+  playerGames      PlayerGameProfile[]
+}
+
+model TournamentTemplate {
+  id              String   @id @default(cuid())
+  gameId          String
+  game            Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  name            String
+  format          String   @default("SINGLE_ELIMINATION")
+  maxSlots        Int      @default(16)
+  capPerCollege   Int      @default(2)
+  defaultSettings Json     @default("{}")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tournaments     Tournament[]
+}
+
+model Season {
+  id                 String       @id @default(cuid())
+  name               String       @unique
+  startDate          DateTime
+  endDate            DateTime
+  status             SeasonStatus @default(PLANNING)
+  includedGameIds    String[]     @default([])
+  activeLevels       String[]     @default(["CAMPUS", "CITY", "STATE", "NATIONAL"])
+  qualificationRules Json         @default("{}")
+  defaultWindows     Json         @default("{}")
+  publishedAt        DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  tournaments        Tournament[]
+  collegeConfirmations CollegeSeasonConfirmation[]
+  holidayBlocks      HolidayEvent[]
+}
+
+model HolidayEvent {
+  id        String   @id @default(cuid())
+  seasonId  String
+  season    Season   @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  title     String
+  category  String   // HOLIDAY | EXAM_PERIOD | FESTIVAL
+  startDate DateTime
+  endDate   DateTime
+  state     String?  // optional state-specific restriction
+  createdAt DateTime @default(now())
+}
+
+model Tournament {
+  id                 String          @id @default(cuid())
+  seasonId           String?
+  season             Season?         @relation(fields: [seasonId], references: [id], onDelete: SetNull)
+  gameId             String
+  game               Game            @relation(fields: [gameId], references: [id])
+  templateId         String?
+  template           TournamentTemplate? @relation(fields: [templateId], references: [id])
+  hostCollegeId      String?
+  hostCollege        College?        @relation(fields: [hostCollegeId], references: [id])
+  name               String
+  bannerUrl          String?
+  level              TournamentLevel
+  type               TournamentType  @default(PIPELINE)
+  city               String?
+  state              String?
+  venueOrOnline      String          @default("ONLINE")
+  startDate          DateTime
+  endDate            DateTime
+  registrationStart  DateTime
+  registrationEnd    DateTime
+  rosterLockAt       DateTime
+  advancementDeadline DateTime?
+  maxSlots           Int             @default(32)
+  capPerCollege      Int             @default(2)
+  format             String          @default("SINGLE_ELIMINATION")
+  eligibilityRules   Json            @default("{}")
+  qualificationRules Json            @default("{}")
+  prizes             Json            @default("{}")
+  proofRequirements  Json            @default("{}")
+  sponsorOpen        Boolean         @default(false)
+  isApproved         Boolean         @default(true)
+  isCancelled        Boolean         @default(false)
+  cancelReason       String?
+  status             String          @default("UPCOMING") // UPCOMING | REGISTRATION_OPEN | IN_PROGRESS | COMPLETED | CANCELLED
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  scheduleLogs       TournamentScheduleLog[]
+  entries            TournamentEntry[]
+  matches            Match[]
+  sponsorApplications SponsorApplication[]
+
+  @@index([seasonId, gameId, level])
+}
+
+model TournamentScheduleLog {
+  id              String     @id @default(cuid())
+  tournamentId    String
+  tournament      Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  changedByUserId String
+  previousStart   DateTime
+  previousEnd     DateTime
+  newStart        DateTime
+  newEnd          DateTime
+  reason          String
+  createdAt       DateTime   @default(now())
+}
+
+model TournamentEntry {
+  id           String      @id @default(cuid())
+  tournamentId String
+  tournament   Tournament  @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  collegeId    String
+  college      College     @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  teamId       String
+  team         Team        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  seed         Int?
+  status       EntryStatus @default(PENDING)
+  decisionNote String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@unique([tournamentId, teamId])
+}
+
+model Match {
+  id              String      @id @default(cuid())
+  tournamentId    String
+  tournament    Tournament  @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  roundNumber     Int         @default(1)
+  matchNumber     Int         @default(1)
+  bracketSlot     String?
+  teamAId         String?
+  teamA           Team?       @relation("MatchTeamA", fields: [teamAId], references: [id])
+  teamBId         String?
+  teamB           Team?       @relation("MatchTeamB", fields: [teamBId], references: [id])
+  teamAScore      Int         @default(0)
+  teamBScore      Int         @default(0)
+  winnerTeamId    String?
+  winnerTeam      Team?       @relation("MatchWinner", fields: [winnerTeamId], references: [id])
+  playerStats     Json        @default("{}") // flexible JSONB per-game stats
+  proofUrls       String[]    @default([])
+  status          MatchStatus @default(SCHEDULED)
+  scheduledAt     DateTime?
+  lockedAt        DateTime?
+  approvedByUserId String?
+  conflictUserIds String[]    @default([]) // Super admins with personal interest barred from approving
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  correctionRequests ScoreCorrectionRequest[]
+  disputes        Dispute[]
+}
+
+model ScoreCorrectionRequest {
+  id                  String   @id @default(cuid())
+  matchId             String
+  match               Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  proposedByUserId    String
+  proposedBy          User     @relation("ProposedCorrections", fields: [proposedByUserId], references: [id])
+  approvedByUserId    String?
+  approvedBy          User?    @relation("ApprovedCorrections", fields: [approvedByUserId], references: [id])
+  proposedTeamAScore  Int
+  proposedTeamBScore  Int
+  proposedWinnerTeamId String?
+  reason              String
+  status              String   @default("PENDING_SECOND_ADMIN") // PENDING_SECOND_ADMIN | APPROVED | REJECTED
+  decisionNote        String?
+  createdAt           DateTime @default(now())
+  resolvedAt          DateTime?
+}
+
+model Dispute {
+  id              String        @id @default(cuid())
+  matchId         String
+  match           Match         @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  raisedByUserId  String
+  raisedBy        User          @relation("RaisedDisputes", fields: [raisedByUserId], references: [id])
+  collegeId       String
+  summary         String
+  collegeResponse String?
+  status          DisputeStatus @default(OPEN)
+  ruling          String?
+  penaltyApplied  String?
+  ruledByUserId   String?
+  ruledBy         User?         @relation("RuledDisputes", fields: [ruledByUserId], references: [id])
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model SponsorApplication {
+  id              String        @id @default(cuid())
+  tournamentId    String?
+  tournament      Tournament?   @relation(fields: [tournamentId], references: [id], onDelete: SetNull)
+  companyName     String
+  contactName     String
+  contactEmail    String
+  contactPhone    String
+  tier            String        @default("PARTNER")
+  agreementNotes  String?
+  placementConfig Json          @default("{}")
+  notes           String?
+  status          SponsorStatus @default(PENDING)
+  conflictUserIds String[]      @default([])
+  reviewedByUserId String?
+  reviewReason    String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model ContentItem {
+  id          String   @id @default(cuid())
+  kind        String   // PAGE | NEWS | BANNER | FAQ
+  slug        String   @unique
+  title       String
+  body        String
+  isPublished Boolean  @default(true)
+  metadata    Json     @default("{}")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model NotificationTemplate {
+  id            String   @id @default(cuid())
+  key           String   @unique
+  channel       String   // EMAIL | SMS | IN_APP
+  subject       String?
+  bodyTemplate  String
+  dltTemplateId String?  // Indian DLT registration template ID for SMS
+  updatedAt     DateTime @updatedAt
+}
+
+model Announcement {
+  id              String   @id @default(cuid())
+  collegeId       String?
+  college         College? @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  createdByUserId String
+  createdBy       User     @relation(fields: [createdByUserId], references: [id])
+  title           String
+  message         String
+  audience        String   @default("ALL") // ALL | COLLEGE_ADMINS | COLLEGE_PLAYERS
+  createdAt       DateTime @default(now())
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  category  String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  actor       User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  actorRole   String?
+  action      String
+  entityType  String
+  entityId    String
+  beforeValue Json?
+  afterValue  Json?
+  reason      String?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
