@@ -41,6 +41,7 @@ const PUBLIC_NAV_ITEMS: NavItem[] = [
   { href: '/', label: 'Home', icon: Home },
   { href: '/tournaments', label: 'Tournaments', icon: Trophy },
   { href: '/colleges', label: 'Colleges', icon: GraduationCap },
+  { href: '/sponsors', label: 'Sponsors', icon: Handshake },
   { href: '/about', label: 'About', icon: HelpCircle },
 ];
 

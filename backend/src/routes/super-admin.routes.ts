@@ -74,6 +74,10 @@ router.post(
       data: {
         status: req.body.status,
         reviewReason: req.body.reason || null,
+        reviewerQuestion:
+          req.body.reviewerQuestion !== undefined ? req.body.reviewerQuestion : sponsor.reviewerQuestion,
+        deliveryStatus: req.body.deliveryStatus || sponsor.deliveryStatus,
+        tier: req.body.tier || sponsor.tier,
         agreementNotes: req.body.agreementNotes || sponsor.agreementNotes,
         placementConfig: req.body.placementConfig || sponsor.placementConfig,
         reviewedByUserId: req.user!.id,
@@ -88,8 +92,25 @@ router.post(
       entityId: sponsor.id,
       beforeValue: { status: sponsor.status },
       afterValue: { status: req.body.status },
-      reason: req.body.reason,
+      reason: req.body.reason || req.body.reviewerQuestion,
       ipAddress: req.ip,
+    });
+
+    const frontendBase = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '');
+    const trackerUrl = `${frontendBase}/sponsors/track/${updated.trackingToken}`;
+    await dispatchNotification({
+      email: updated.contactEmail,
+      title: `Sponsor Application Update: ${updated.status} — ${updated.companyName}`,
+      message: [
+        `Your sponsor application for ${updated.companyName} (${updated.tier}) is now: ${updated.status}.`,
+        req.body.reason ? `Notes: ${req.body.reason}` : '',
+        req.body.reviewerQuestion ? `Question from reviewer: ${req.body.reviewerQuestion}` : '',
+        '',
+        `View & respond on your private tracker: ${trackerUrl}`,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      category: 'SPONSOR_REVIEW',
     });
 
     return res.json({ sponsor: updated });

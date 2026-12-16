@@ -254,12 +254,45 @@ export const lockedScoreProposalSchema = z.object({
 });
 
 export const sponsorInquirySchema = z.object({
-  companyName: z.string().min(2).max(160),
-  contactName: z.string().min(2).max(120),
-  contactEmail: z.string().email(),
-  contactPhone: z.string().min(8).max(20),
-  tier: z.enum(['TITLE', 'GOLD', 'SILVER', 'PARTNER']).default('PARTNER'),
+  companyName: z.string().trim().min(2).max(160),
+  applicantType: z
+    .enum(['COMPANY', 'STARTUP', 'LOCAL_BUSINESS', 'ALUMNI', 'INDIVIDUAL', 'COLLEGE_BODY'])
+    .default('COMPANY'),
+  contactName: z.string().trim().min(2).max(120),
+  contactEmail: z.string().trim().toLowerCase().email(),
+  contactPhone: z.string().trim().min(8).max(20),
+  websiteUrl: z
+    .string()
+    .trim()
+    .transform((v) => (v && !/^https?:\/\//i.test(v) ? `https://${v}` : v))
+    .optional()
+    .nullable(),
+  scope: z
+    .enum(['SINGLE_TOURNAMENT', 'MULTI_TOURNAMENT', 'LEVEL', 'GAME', 'SEASON'])
+    .default('SINGLE_TOURNAMENT'),
   tournamentId: z.string().optional().nullable(),
-  notes: z.string().max(1500).optional(),
+  tournamentIds: z.array(z.string()).default([]),
+  targetLevel: z.string().optional().nullable(),
+  targetGameId: z.string().optional().nullable(),
+  tier: z.enum(['TITLE', 'GOLD', 'SILVER', 'PARTNER']).default('PARTNER'),
+  supportType: z
+    .enum([
+      'CASH',
+      'PRIZES_IN_KIND',
+      'EQUIPMENT',
+      'VENUE_SERVICES',
+      'MEDIA_TALENT',
+      'PROMOTION',
+      'TRAVEL_STAY',
+    ])
+    .default('CASH'),
+  offerDescription: z.string().trim().max(2000).optional().nullable(),
+  estimatedValueInr: z.number().int().min(0).max(100000000).optional().nullable(),
+  requestedBenefits: z.string().trim().max(1500).optional().nullable(),
+  logoUrl: z.string().trim().optional().nullable(),
+  brandGuidelinesUrl: z.string().trim().optional().nullable(),
+  notes: z.string().trim().max(1500).optional().nullable(),
+  acceptedPolicy: z.boolean().default(true),
+  otpCode: z.string().trim().optional(),
   turnstileToken: z.string().optional(),
 });

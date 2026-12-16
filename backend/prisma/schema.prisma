@@ -98,9 +98,19 @@ enum DisputeStatus {
 
 enum SponsorStatus {
   PENDING
+  SUBMITTED
+  UNDER_REVIEW
+  NEEDS_INFO
   APPROVED
-  REJECTED
+  AGREEMENT_SIGNED
+  ASSETS_RECEIVED
+  LIVE
   ACTIVE
+  DELIVERED
+  COMPLETED
+  HOLD
+  REJECTED
+  WITHDRAWN
   EXPIRED
 }
 
@@ -607,23 +617,47 @@ model Dispute {
 }
 
 model SponsorApplication {
-  id              String        @id @default(cuid())
-  tournamentId    String?
-  tournament      Tournament?   @relation(fields: [tournamentId], references: [id], onDelete: SetNull)
-  companyName     String
-  contactName     String
-  contactEmail    String
-  contactPhone    String
-  tier            String        @default("PARTNER")
-  agreementNotes  String?
-  placementConfig Json          @default("{}")
-  notes           String?
-  status          SponsorStatus @default(PENDING)
-  conflictUserIds String[]      @default([])
-  reviewedByUserId String?
-  reviewReason    String?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  id                    String        @id @default(cuid())
+  trackingToken         String        @unique @default(cuid())
+  tournamentId          String?
+  tournament            Tournament?   @relation(fields: [tournamentId], references: [id], onDelete: SetNull)
+  tournamentIds         String[]      @default([])
+  companyName           String
+  applicantType         String        @default("COMPANY")
+  contactName           String
+  contactEmail          String
+  contactPhone          String
+  emailVerified         Boolean       @default(false)
+  websiteUrl            String?
+  socialLinks           Json          @default("{}")
+  scope                 String        @default("SINGLE_TOURNAMENT")
+  targetLevel           String?
+  targetGameId          String?
+  tier                  String        @default("PARTNER")
+  supportType           String        @default("CASH")
+  offerDescription      String?
+  estimatedValueInr     Int?
+  requestedBenefits     String?
+  logoUrl               String?
+  brandGuidelinesUrl    String?
+  acceptedPolicy        Boolean       @default(false)
+  agreementNotes        String?
+  agreementSignedAt     DateTime?
+  agreementSignerName   String?
+  placementConfig       Json          @default("{}")
+  notes                 String?
+  status                SponsorStatus @default(SUBMITTED)
+  reviewerQuestion      String?
+  applicantReply        String?
+  collegeRecommendation String?
+  deliveryStatus        String        @default("PENDING")
+  impressionsCount      Int           @default(0)
+  clicksCount           Int           @default(0)
+  conflictUserIds       String[]      @default([])
+  reviewedByUserId      String?
+  reviewReason          String?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
 }
 
 model ContentItem {

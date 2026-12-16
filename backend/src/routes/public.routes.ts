@@ -1,13 +1,36 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
+import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
+import multer from 'multer';
 import { z } from 'zod';
 import { sponsorInquirySchema, DEFAULT_OPEN_DECISIONS } from '../shared';
 import { prisma } from '../lib/prisma';
 import { verifyTurnstileToken } from '../services/turnstile.service';
 import { dispatchNotification, notifyAllSuperAdmins } from '../services/notifications.service';
 import { generateCalendarIcs } from '../services/pdf.service';
+import { savePublicMedia } from '../services/storage.service';
 
 const router = Router();
+
+const sponsorUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const allowed = new Set([
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'image/svg+xml',
+      'application/pdf',
+    ]);
+    if (!allowed.has(file.mimetype)) {
+      cb(new Error('Only JPG, PNG, WebP, SVG, or PDF files are allowed.'));
+      return;
+    }
+    cb(null, true);
+  },
+});
 
 const sponsorLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
@@ -216,10 +239,35 @@ router.get('/tournaments/:id', async (req, res) => {
         },
         orderBy: [{ roundNumber: 'asc' }, { matchNumber: 'asc' }],
       },
+      sponsorApplications: {
+        where: { status: { in: ['APPROVED', 'ACTIVE', 'LIVE'] } },
+        select: {
+          id: true,
+          companyName: true,
+          tier: true,
+          supportType: true,
+          offerDescription: true,
+          logoUrl: true,
+          websiteUrl: true,
+          placementConfig: true,
+        },
+        orderBy: { createdAt: 'asc' },
+      },
     },
   });
   if (!tournament) return res.status(404).json({ error: 'Tournament not found' });
-  return res.json({ tournament });
+
+  const sponsors = tournament.sponsorApplications || [];
+  if (sponsors.length) {
+    prisma.sponsorApplication
+      .updateMany({
+        where: { id: { in: sponsors.map((s) => s.id) } },
+        data: { impressionsCount: { increment: 1 } },
+      })
+      .catch(() => {});
+  }
+
+  return res.json({ tournament: { ...tournament, sponsors } });
 });
 
 router.get('/leaderboards', async (req, res) => {
@@ -282,36 +330,265 @@ router.get('/calendar.ics', async (_req, res) => {
   return res.send(ics);
 });
 
+router.post('/sponsors/otp', sponsorLimiter, async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  if (!z.string().email().safeParse(email).success) {
+    return res.status(400).json({ error: 'Valid contact email is required.' });
+  }
+
+  const rawCode =
+    process.env.NODE_ENV === 'test' ? '123456' : String(crypto.randomInt(100000, 999999));
+  const codeHash = await bcrypt.hash(rawCode, 8);
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+  await prisma.otpCode.create({
+    data: { identifier: `sponsor:${email}`, channel: 'EMAIL', codeHash, expiresAt },
+  });
+
+  await dispatchNotification({
+    email,
+    title: 'GodLike Warriors Sponsor Email Verification Code',
+    message: `Your sponsor application verification code is ${rawCode}. Valid for 15 minutes.`,
+    category: 'SPONSOR_OTP',
+  });
+
+  return res.json({
+    sent: true,
+    expiresAt,
+    ...(process.env.NODE_ENV === 'test' ? { devCode: rawCode } : {}),
+  });
+});
+
+router.post('/sponsors/upload', sponsorLimiter, sponsorUpload.single('file'), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: 'File is required.' });
+  }
+  const uploaded = await savePublicMedia({
+    buffer: req.file.buffer,
+    folder: 'sponsors',
+    originalFilename: req.file.originalname,
+    mimeType: req.file.mimetype,
+  });
+  return res.status(201).json(uploaded);
+});
+
+router.get('/sponsors/live', async (req, res) => {
+  const tournamentId = req.query.tournamentId ? String(req.query.tournamentId) : undefined;
+  const sponsors = await prisma.sponsorApplication.findMany({
+    where: {
+      status: { in: ['APPROVED', 'ACTIVE', 'LIVE'] },
+      ...(tournamentId ? { tournamentId } : {}),
+    },
+    select: {
+      id: true,
+      companyName: true,
+      applicantType: true,
+      tier: true,
+      scope: true,
+      supportType: true,
+      offerDescription: true,
+      logoUrl: true,
+      websiteUrl: true,
+      tournament: { select: { id: true, name: true, level: true, game: { select: { name: true } } } },
+    },
+    orderBy: [{ createdAt: 'desc' }],
+  });
+  return res.json({ sponsors });
+});
+
+router.post('/sponsors/:id/click', async (req, res) => {
+  await prisma.sponsorApplication.updateMany({
+    where: { id: req.params.id, status: { in: ['APPROVED', 'ACTIVE', 'LIVE'] } },
+    data: { clicksCount: { increment: 1 } },
+  });
+  return res.json({ ok: true });
+});
+
 router.post('/sponsors/apply', sponsorLimiter, async (req, res) => {
   const parsed = sponsorInquirySchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.flatten() });
   }
-  const turnstileOk = await verifyTurnstileToken(parsed.data.turnstileToken, req.ip);
+  const d = parsed.data;
+  if (!d.acceptedPolicy) {
+    return res.status(400).json({ error: 'You must accept the sponsor terms and content policy.' });
+  }
+
+  const turnstileOk = await verifyTurnstileToken(d.turnstileToken, req.ip);
   if (!turnstileOk) {
     return res.status(400).json({ error: 'Turnstile spam check failed' });
   }
 
+  let emailVerified = false;
+  if (d.otpCode) {
+    const latestOtp = await prisma.otpCode.findFirst({
+      where: {
+        identifier: `sponsor:${d.contactEmail}`,
+        usedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!latestOtp || !(await bcrypt.compare(d.otpCode, latestOtp.codeHash))) {
+      return res.status(400).json({ error: 'Invalid or expired email verification code.' });
+    }
+    await prisma.otpCode.update({ where: { id: latestOtp.id }, data: { usedAt: new Date() } });
+    emailVerified = true;
+  }
+
   const application = await prisma.sponsorApplication.create({
     data: {
-      companyName: parsed.data.companyName,
-      contactName: parsed.data.contactName,
-      contactEmail: parsed.data.contactEmail,
-      contactPhone: parsed.data.contactPhone,
-      tier: parsed.data.tier,
-      tournamentId: parsed.data.tournamentId || null,
-      notes: parsed.data.notes || null,
+      companyName: d.companyName,
+      applicantType: d.applicantType,
+      contactName: d.contactName,
+      contactEmail: d.contactEmail,
+      contactPhone: d.contactPhone,
+      emailVerified,
+      websiteUrl: d.websiteUrl || null,
+      scope: d.scope,
+      tournamentId: d.tournamentId || null,
+      tournamentIds: d.tournamentIds || [],
+      targetLevel: d.targetLevel || null,
+      targetGameId: d.targetGameId || null,
+      tier: d.tier,
+      supportType: d.supportType,
+      offerDescription: d.offerDescription || null,
+      estimatedValueInr: d.estimatedValueInr ?? null,
+      requestedBenefits: d.requestedBenefits || null,
+      logoUrl: d.logoUrl || null,
+      brandGuidelinesUrl: d.brandGuidelinesUrl || null,
+      acceptedPolicy: d.acceptedPolicy,
+      notes: d.notes || null,
+      status: 'SUBMITTED',
     },
+    include: { tournament: { select: { id: true, name: true } } },
+  });
+
+  const frontendBase = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '');
+  const trackerUrl = `${frontendBase}/sponsors/track/${application.trackingToken}`;
+
+  await dispatchNotification({
+    email: application.contactEmail,
+    title: `Sponsor Application Received — ${application.companyName}`,
+    message: [
+      `Thank you for applying to sponsor ${application.tournament?.name || 'GodLike Warriors'} (${application.tier} tier).`,
+      '',
+      `Status: SUBMITTED`,
+      `Track your application, reply to reviewer questions, upload brand assets, or sign the agreement here:`,
+      trackerUrl,
+    ].join('\n'),
+    category: 'SPONSOR_APPLICATION',
   });
 
   await notifyAllSuperAdmins(
     'New Sponsor Application',
-    `${parsed.data.companyName} applied for ${parsed.data.tier} sponsorship.`,
+    `${d.companyName} applied for ${d.tier} sponsorship (${d.supportType})${application.tournament ? ` on ${application.tournament.name}` : ''}.`,
     'SPONSOR',
     '/super-admin/sponsors'
   );
 
-  return res.status(201).json({ application });
+  return res.status(201).json({
+    application: {
+      id: application.id,
+      trackingToken: application.trackingToken,
+      status: application.status,
+      companyName: application.companyName,
+      tier: application.tier,
+      trackerPath: `/sponsors/track/${application.trackingToken}`,
+    },
+  });
+});
+
+router.get('/sponsors/track/:token', async (req, res) => {
+  const application = await prisma.sponsorApplication.findUnique({
+    where: { trackingToken: req.params.token },
+    select: {
+      id: true,
+      trackingToken: true,
+      companyName: true,
+      applicantType: true,
+      contactName: true,
+      contactEmail: true,
+      websiteUrl: true,
+      scope: true,
+      tier: true,
+      supportType: true,
+      offerDescription: true,
+      estimatedValueInr: true,
+      requestedBenefits: true,
+      logoUrl: true,
+      brandGuidelinesUrl: true,
+      status: true,
+      reviewerQuestion: true,
+      applicantReply: true,
+      reviewReason: true,
+      agreementNotes: true,
+      agreementSignedAt: true,
+      agreementSignerName: true,
+      deliveryStatus: true,
+      impressionsCount: true,
+      clicksCount: true,
+      createdAt: true,
+      updatedAt: true,
+      tournament: {
+        select: { id: true, name: true, level: true, startDate: true, endDate: true, game: { select: { name: true } } },
+      },
+    },
+  });
+  if (!application) return res.status(404).json({ error: 'Sponsor application not found' });
+  return res.json({ application });
+});
+
+router.post('/sponsors/track/:token/respond', async (req, res) => {
+  const existing = await prisma.sponsorApplication.findUnique({
+    where: { trackingToken: req.params.token },
+  });
+  if (!existing) return res.status(404).json({ error: 'Sponsor application not found' });
+
+  const { applicantReply, logoUrl, brandGuidelinesUrl, signAgreement, agreementSignerName, withdraw, withdrawReason } =
+    req.body || {};
+
+  const data: Record<string, any> = {};
+  if (typeof applicantReply === 'string' && applicantReply.trim()) {
+    data.applicantReply = applicantReply.trim();
+    if (existing.status === 'NEEDS_INFO') {
+      data.status = 'UNDER_REVIEW';
+    }
+  }
+  if (typeof logoUrl === 'string' && logoUrl.trim()) {
+    data.logoUrl = logoUrl.trim();
+    if (existing.status === 'AGREEMENT_SIGNED') {
+      data.status = 'ASSETS_RECEIVED';
+    }
+  }
+  if (typeof brandGuidelinesUrl === 'string' && brandGuidelinesUrl.trim()) {
+    data.brandGuidelinesUrl = brandGuidelinesUrl.trim();
+  }
+  if (signAgreement && typeof agreementSignerName === 'string' && agreementSignerName.trim().length >= 2) {
+    data.agreementSignedAt = new Date();
+    data.agreementSignerName = agreementSignerName.trim();
+    if (existing.status === 'APPROVED') {
+      data.status = existing.logoUrl ? 'ASSETS_RECEIVED' : 'AGREEMENT_SIGNED';
+    }
+  }
+  if (withdraw) {
+    data.status = 'WITHDRAWN';
+    data.reviewReason = String(withdrawReason || 'Withdrawn by applicant').trim();
+  }
+
+  const updated = await prisma.sponsorApplication.update({
+    where: { id: existing.id },
+    data,
+  });
+
+  await notifyAllSuperAdmins(
+    'Sponsor Application Updated by Applicant',
+    `${existing.companyName} updated their sponsor application (${updated.status}).`,
+    'SPONSOR',
+    '/super-admin/sponsors'
+  );
+
+  return res.json({ application: updated });
 });
 
 const subscribeLimiter = rateLimit({

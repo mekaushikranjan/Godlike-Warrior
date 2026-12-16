@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { io, type Socket } from 'socket.io-client';
-import { Radio, MapPin, CalendarDays, Users } from 'lucide-react';
+import { Radio, MapPin, CalendarDays, Users, Handshake, ExternalLink } from 'lucide-react';
 import { apiFetch, getRuntimeConfig } from '@/lib/api';
 import { formatDateRange, formatEnumLabel } from '@/lib/format';
 import { Badge, Card, statusTone } from '@/components/ui/primitives';
@@ -102,8 +103,89 @@ export default function TournamentDetailPage() {
               {formatEnumLabel(tournament.format)} • Max {tournament.capPerCollege} teams/college
             </span>
           </div>
+
+          {tournament.sponsorOpen && (
+            <div className="pt-2">
+              <Link
+                href={`/sponsors/apply?tournamentId=${tournament.id}`}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#c6a15b] px-4 py-2 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-[#d4af69]"
+              >
+                <Handshake className="h-4 w-4" />
+                Sponsor This Tournament
+              </Link>
+            </div>
+          )}
         </div>
       </section>
+
+      {tournament.sponsors?.length > 0 && (
+        <div className="mx-auto mt-8 max-w-6xl px-4">
+          <Card className="space-y-4 p-5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-widest text-[#c6a15b]">
+                  Official Event Partners
+                </div>
+                <h2 className="font-display text-2xl font-black uppercase">
+                  Tournament Sponsors
+                </h2>
+              </div>
+              {tournament.sponsorOpen && (
+                <Link
+                  href={`/sponsors/apply?tournamentId=${tournament.id}`}
+                  className="text-xs font-bold uppercase tracking-wider text-amber-700 hover:underline dark:text-[#f3d383]"
+                >
+                  Apply to Sponsor →
+                </Link>
+              )}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {tournament.sponsors.map((sp: any) => (
+                <div
+                  key={sp.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 p-3 dark:border-neutral-800"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    {sp.logoUrl ? (
+                      <img
+                        src={sp.logoUrl}
+                        alt={sp.companyName}
+                        className="h-10 w-14 shrink-0 rounded-lg bg-black p-1 object-contain"
+                      />
+                    ) : (
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-black font-display text-xs font-black text-[#f3d383]">
+                        {sp.companyName.slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold">{sp.companyName}</div>
+                      <div className="text-[10px] font-semibold uppercase text-[#c6a15b]">
+                        {formatEnumLabel(sp.tier)}
+                      </div>
+                    </div>
+                  </div>
+                  {sp.websiteUrl && (
+                    <a
+                      href={sp.websiteUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() =>
+                        apiFetch(`/public/sponsors/${sp.id}/click`, { method: 'POST' }).catch(
+                          () => {}
+                        )
+                      }
+                      aria-label={`Visit ${sp.companyName}`}
+                      className="text-neutral-400 hover:text-[#c6a15b]"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      )}
 
       <div className="mx-auto mt-8 grid max-w-6xl gap-6 px-4 lg:grid-cols-3">
         <Card className="lg:col-span-2 space-y-4">

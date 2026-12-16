@@ -214,9 +214,10 @@ export function SponsorsTab({
   onNotify: (msg: string | null, err?: string | null) => void;
 }) {
   const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [questions, setQuestions] = useState<Record<string, string>>({});
   const [statusFilter, setStatusFilter] = useState('ALL');
 
-  async function reviewSponsor(id: string, status: 'APPROVED' | 'HOLD' | 'REJECTED') {
+  async function reviewSponsor(id: string, status: string) {
     onNotify(null, null);
     try {
       await apiFetch(`/super-admin/sponsors/${id}/review`, {
@@ -224,9 +225,10 @@ export function SponsorsTab({
         body: JSON.stringify({
           status,
           reason: reasons[id] || `Marked ${formatEnumLabel(status)} by Super Admin`,
+          ...(questions[id] ? { reviewerQuestion: questions[id] } : {}),
         }),
       });
-      onNotify(`Sponsor marked as ${formatEnumLabel(status)}.`);
+      onNotify(`Sponsor updated to ${formatEnumLabel(status)}. Applicant notified by email.`);
       await onReload();
     } catch (e: any) {
       onNotify(null, e.message);
@@ -251,9 +253,12 @@ export function SponsorsTab({
         <div className="flex flex-wrap gap-1.5 rounded-xl bg-neutral-100 p-1 dark:bg-neutral-950">
           {[
             { id: 'ALL', label: 'All' },
+            { id: 'SUBMITTED', label: 'Submitted' },
             { id: 'PENDING', label: 'Pending' },
+            { id: 'NEEDS_INFO', label: 'Needs Info' },
             { id: 'APPROVED', label: 'Approved' },
-            { id: 'HOLD', label: 'On Hold' },
+            { id: 'LIVE', label: 'Live' },
+            { id: 'COMPLETED', label: 'Completed' },
             { id: 'REJECTED', label: 'Rejected' },
           ].map((f) => (
             <button
@@ -283,37 +288,77 @@ export function SponsorsTab({
               key={sp.id}
               className="space-y-3 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800"
             >
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-display text-lg font-black uppercase">
-                      {sp.companyName}
-                    </span>
-                    <Badge tone="gold">{formatEnumLabel(sp.tier)}</Badge>
-                    <Badge tone={statusTone(sp.status)}>{formatEnumLabel(sp.status)}</Badge>
-                  </div>
-                  <div className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                    Contact: {sp.contactName} ({sp.contactEmail} • {sp.contactPhone})
-                    {sp.tournament ? ` • Scope: ${sp.tournament.name}` : ' • Full Season'}
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  {sp.logoUrl && (
+                    <img
+                      src={sp.logoUrl}
+                      alt={sp.companyName}
+                      className="h-12 w-16 shrink-0 rounded-lg border border-neutral-200 bg-black p-1 object-contain dark:border-neutral-800"
+                    />
+                  )}
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-display text-lg font-black uppercase">
+                        {sp.companyName}
+                      </span>
+                      <Badge tone="gold">{formatEnumLabel(sp.tier)}</Badge>
+                      <Badge tone={statusTone(sp.status)}>{formatEnumLabel(sp.status)}</Badge>
+                      {sp.emailVerified && <Badge tone="success">Email Verified</Badge>}
+                      {sp.agreementSignedAt && <Badge tone="success">Agreement Signed</Badge>}
+                    </div>
+                    <div className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+                      {formatEnumLabel(sp.applicantType || 'COMPANY')} • {sp.contactName} (
+                      {sp.contactEmail} • {sp.contactPhone})
+                      {sp.tournament ? ` • Event: ${sp.tournament.name}` : ` • ${formatEnumLabel(sp.scope || 'SEASON')}`}
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-neutral-500 dark:text-neutral-400">
+                      <span>Support: {formatEnumLabel(sp.supportType || 'CASH')}</span>
+                      {sp.estimatedValueInr ? <span>Est. Value: ₹{sp.estimatedValueInr}</span> : null}
+                      <span>Impressions: {sp.impressionsCount ?? 0}</span>
+                      <span>Clicks: {sp.clicksCount ?? 0}</span>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {sp.notes && (
+              {(sp.offerDescription || sp.notes) && (
                 <p className="rounded-lg bg-neutral-50 p-3 text-xs text-neutral-700 dark:bg-neutral-950 dark:text-neutral-300">
-                  {sp.notes}
+                  {sp.offerDescription || sp.notes}
                 </p>
               )}
 
-              <div className="flex flex-wrap items-center gap-2">
+              {sp.applicantReply && (
+                <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs">
+                  <strong>Applicant Reply:</strong> {sp.applicantReply}
+                </p>
+              )}
+
+              <div className="grid gap-2 sm:grid-cols-2">
                 <Input
-                  className="min-w-[220px] flex-1"
-                  placeholder="Review note / compliance reason..."
+                  placeholder="Review note / decision reason..."
                   value={reasons[sp.id] ?? sp.reviewReason ?? ''}
                   onChange={(e) => setReasons({ ...reasons, [sp.id]: e.target.value })}
                 />
+                <Input
+                  placeholder="Optional question for applicant..."
+                  value={questions[sp.id] ?? sp.reviewerQuestion ?? ''}
+                  onChange={(e) => setQuestions({ ...questions, [sp.id]: e.target.value })}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
                 <Button size="sm" onClick={() => reviewSponsor(sp.id, 'APPROVED')}>
                   Approve
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => reviewSponsor(sp.id, 'NEEDS_INFO')}>
+                  Ask Question
+                </Button>
+                <Button size="sm" onClick={() => reviewSponsor(sp.id, 'LIVE')}>
+                  Set Live
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => reviewSponsor(sp.id, 'COMPLETED')}>
+                  Complete
                 </Button>
                 <Button size="sm" variant="secondary" onClick={() => reviewSponsor(sp.id, 'HOLD')}>
                   Hold
