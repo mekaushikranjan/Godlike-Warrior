@@ -66,61 +66,61 @@ export function CollegeDirectorySection({
 
   return (
     <section id="colleges" className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-        {!hideHeading ? (
-          <div className="flex flex-wrap items-end justify-between gap-4 lg:block">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-[#e0b86b]">
-                Verified Institutions
-              </span>
-              <h2 className="flex items-center gap-2.5 font-display text-3xl font-extrabold uppercase tracking-tight text-neutral-950 dark:text-white">
-                <Building2 className="h-6 w-6 text-[#c6a15b]" />
-                Participating Colleges
-              </h2>
-            </div>
-            <Link
-              href="/colleges"
-              className="mt-1 inline-block text-xs font-bold uppercase tracking-wider text-amber-700 hover:underline dark:text-[#e0b86b]"
-            >
-              All Colleges →
-            </Link>
+      {!hideHeading ? (
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-[#e0b86b]">
+              Verified Institutions
+            </span>
+            <h2 className="flex items-center gap-2.5 font-display text-3xl font-extrabold uppercase tracking-tight text-neutral-950 dark:text-white">
+              <Building2 className="h-6 w-6 text-[#c6a15b]" />
+              Participating Colleges
+            </h2>
           </div>
-        ) : (
+          <Link
+            href="/colleges"
+            className="text-xs font-bold uppercase tracking-wider text-amber-700 hover:underline dark:text-[#e0b86b]"
+          >
+            All Colleges →
+          </Link>
+        </div>
+      ) : (
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div className="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
             Showing {filtered.length} of {initialColleges.length} verified college
             {initialColleges.length === 1 ? '' : 's'}
           </div>
-        )}
 
-        <div className="flex w-full flex-col gap-2.5 sm:flex-row lg:w-auto">
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search college, city, or admin..."
-              aria-label="Search participating colleges"
-              className="h-11 w-full rounded-xl border border-neutral-200 bg-white pl-10 pr-4 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-[#c6a15b] focus:outline-none dark:border-neutral-800 dark:bg-black dark:text-white dark:placeholder:text-neutral-500"
-            />
+          <div className="flex w-full flex-col gap-2.5 sm:flex-row lg:w-auto">
+            <div className="relative w-full sm:w-72">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search college, city, or admin..."
+                aria-label="Search participating colleges"
+                className="h-11 w-full rounded-xl border border-neutral-200 bg-white pl-10 pr-4 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-[#c6a15b] focus:outline-none dark:border-neutral-800 dark:bg-black dark:text-white dark:placeholder:text-neutral-500"
+              />
+            </div>
+            {states.length > 0 && (
+              <select
+                value={selectedState}
+                onChange={(e) => setSelectedState(e.target.value)}
+                aria-label="Filter colleges by state"
+                className="h-11 rounded-xl border border-neutral-200 bg-white px-3.5 text-sm font-medium text-neutral-950 focus:border-[#c6a15b] focus:outline-none dark:border-neutral-800 dark:bg-black dark:text-white"
+              >
+                <option value="ALL">All States</option>
+                {states.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
-          {states.length > 0 && (
-            <select
-              value={selectedState}
-              onChange={(e) => setSelectedState(e.target.value)}
-              aria-label="Filter colleges by state"
-              className="h-11 rounded-xl border border-neutral-200 bg-white px-3.5 text-sm font-medium text-neutral-950 focus:border-[#c6a15b] focus:outline-none dark:border-neutral-800 dark:bg-black dark:text-white"
-            >
-              <option value="ALL">All States</option>
-              {states.map((st) => (
-                <option key={st} value={st}>
-                  {st}
-                </option>
-              ))}
-            </select>
-          )}
         </div>
-      </div>
+      )}
 
       {filtered.length === 0 ? (
         <Card className="py-10 text-center text-sm text-neutral-600 dark:text-neutral-300">

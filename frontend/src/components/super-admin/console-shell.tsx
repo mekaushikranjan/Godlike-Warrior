@@ -360,11 +360,6 @@ export function SuperAdminConsole({ initialTab = 'overview' }: { initialTab?: Ad
                 <div className="break-all text-center font-mono text-[11px]">
                   Secret: {qrData.secret}
                 </div>
-                {qrData.devHint && (
-                  <div className="text-center font-semibold text-amber-600 dark:text-[#f3d383]">
-                    {qrData.devHint}
-                  </div>
-                )}
               </div>
             )}
 

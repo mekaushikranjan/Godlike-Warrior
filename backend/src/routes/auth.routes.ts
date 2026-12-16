@@ -225,7 +225,19 @@ router.post('/login', async (req, res) => {
         message: 'Enter your 6-digit authenticator TOTP code to complete login.',
       });
     }
-    if (!user.totpSecretEncrypted || !verifyTotpCode(decryptText(user.totpSecretEncrypted), totpCode)) {
+    if (!user.totpSecretEncrypted) {
+      return res.status(401).json({ error: 'Invalid TOTP 2FA code' });
+    }
+    let plainTotpSecret: string;
+    try {
+      plainTotpSecret = decryptText(user.totpSecretEncrypted);
+    } catch {
+      return res.status(409).json({
+        error:
+          'Your 2FA secret could not be decrypted with the server encryption key. Ask a Super Admin to reset 2FA or check DOCUMENT_ENCRYPTION_KEY.',
+      });
+    }
+    if (!verifyTotpCode(plainTotpSecret, totpCode)) {
       return res.status(401).json({ error: 'Invalid TOTP 2FA code' });
     }
     totpVerified = true;
@@ -296,7 +308,6 @@ router.post('/totp/setup', authenticate, async (req, res) => {
     secret: base32,
     otpauthUrl,
     qrCodeDataUrl,
-    devHint: process.env.NODE_ENV !== 'production' ? 'Use code 000000 or authenticator app' : undefined,
   });
 });
 
@@ -488,7 +499,19 @@ router.post('/firebase', async (req, res) => {
         }
         totpVerified = false;
       } else {
-        if (!user.totpSecretEncrypted || !verifyTotpCode(decryptText(user.totpSecretEncrypted), totpCode)) {
+        if (!user.totpSecretEncrypted) {
+          return res.status(401).json({ error: 'Invalid TOTP 2FA code' });
+        }
+        let plainTotpSecret: string;
+        try {
+          plainTotpSecret = decryptText(user.totpSecretEncrypted);
+        } catch {
+          return res.status(409).json({
+            error:
+              'Your 2FA secret could not be decrypted with the server encryption key. Ask a Super Admin to reset 2FA or check DOCUMENT_ENCRYPTION_KEY.',
+          });
+        }
+        if (!verifyTotpCode(plainTotpSecret, totpCode)) {
           return res.status(401).json({ error: 'Invalid TOTP 2FA code' });
         }
         totpVerified = true;
