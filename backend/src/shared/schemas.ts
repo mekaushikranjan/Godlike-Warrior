@@ -124,6 +124,13 @@ export const collegeRegistrationSchema = z
         message: 'Official website is required',
       });
     }
+    if (!data.logoUrl || !data.logoUrl.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['logoUrl'],
+        message: 'College logo is required',
+      });
+    }
     if (!z.string().email().safeParse(data.adminOfficialEmail).success) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

@@ -337,6 +337,7 @@ const ABOUT_IMAGE_SLOTS: Array<{
   fallback: string;
 }> = [
   { key: 'heroBanner', label: 'Hero Banner (About Circuit)', group: 'Sections', fallback: '/images/hero-banner.jpg' },
+  { key: 'collegesBanner', label: 'Colleges Page Banner', group: 'Sections', fallback: '/images/hero-banner.jpg' },
   { key: 'beat1Stage', label: 'The Movement (Stage)', group: 'Sections', fallback: '/images/about-stage-team.jpg' },
   { key: 'beat2Ops', label: 'Program & Operations', group: 'Sections', fallback: '/images/about-organisers-ops.jpg' },
   { key: 'beat3Arena', label: 'Nationwide Footprint', group: 'Sections', fallback: '/images/hero-banner.jpg' },
@@ -453,12 +454,12 @@ export function ContentTab({
                 Cloudflare R2 Assets
               </div>
               <h2 className="font-display text-2xl font-black uppercase">
-                About Page Images &amp; Team Portraits
+                Page Banners &amp; Team Portraits
               </h2>
             </div>
           </div>
           <span className="text-xs text-neutral-500 dark:text-neutral-400">
-            Changes go live immediately on /about
+            Changes go live immediately on /about &amp; /colleges
           </span>
         </div>
 

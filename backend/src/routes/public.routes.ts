@@ -70,6 +70,8 @@ router.get('/colleges', async (req, res) => {
             OR: [
               { name: { contains: search, mode: 'insensitive' } },
               { city: { contains: search, mode: 'insensitive' } },
+              { state: { contains: search, mode: 'insensitive' } },
+              { affiliatedUniversity: { contains: search, mode: 'insensitive' } },
             ],
           }
         : {}),
@@ -80,11 +82,15 @@ router.get('/colleges', async (req, res) => {
       slug: true,
       name: true,
       type: true,
+      affiliatedUniversity: true,
       city: true,
       state: true,
       officialWebsite: true,
       logoUrl: true,
       description: true,
+      adminUser: {
+        select: { name: true },
+      },
       _count: { select: { teams: true, players: true } },
     },
     orderBy: { name: 'asc' },

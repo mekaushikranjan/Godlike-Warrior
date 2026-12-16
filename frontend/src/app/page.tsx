@@ -4,6 +4,10 @@ import { API_BASE } from '@/lib/api';
 import { Card } from '@/components/ui/primitives';
 import { SubscribeBanner } from '@/components/subscribe-banner';
 import { TournamentCard } from '@/components/tournament-card';
+import {
+  CollegeDirectorySection,
+  type PublicCollegeItem,
+} from '@/components/college-directory-section';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,8 +22,20 @@ async function getOverview() {
   }
 }
 
+async function getColleges(): Promise<PublicCollegeItem[]> {
+  try {
+    if (!API_BASE) return [];
+    const res = await fetch(`${API_BASE}/public/colleges`, { cache: 'no-store' });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data?.colleges || [];
+  } catch {
+    return [];
+  }
+}
+
 export default async function HomePage() {
-  const data = await getOverview();
+  const [data, colleges] = await Promise.all([getOverview(), getColleges()]);
   const games: any[] = data?.games || [];
   const tournaments: any[] = (data?.tournaments || []).slice(0, 6);
   const gridColsClass =
@@ -218,6 +234,9 @@ export default async function HomePage() {
             </div>
           )}
         </section>
+
+        {/* Participating Colleges Directory */}
+        <CollegeDirectorySection initialColleges={colleges} />
       </div>
     </div>
   );

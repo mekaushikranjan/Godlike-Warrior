@@ -171,6 +171,10 @@ export default function ApplyCampusAdminPage() {
   async function saveOrSubmit(submitNow: boolean) {
     setError(null);
     setMessage(null);
+    if (submitNow && !form.logoUrl) {
+      setError('Please upload your College Logo before submitting for review.');
+      return;
+    }
     if (submitNow && !allDocsUploaded) {
       setError(
         'Please save your draft and upload all 3 required proofs (Signed Authorisation PDF, Government ID, and College ID) before submitting for review.'
@@ -567,7 +571,7 @@ export default function ApplyCampusAdminPage() {
                     />
                   </div>
                   <div>
-                    <label className={LABEL_CLASS}>College Logo (Optional — Uploaded to R2)</label>
+                    <label className={LABEL_CLASS}>College Logo * (Uploaded to R2)</label>
                     <div className="flex items-center gap-3">
                       <label className="inline-flex h-10 items-center gap-2 rounded-lg border border-dashed border-neutral-300 px-3.5 text-xs font-semibold text-neutral-700 transition hover:border-[#c6a15b] dark:border-neutral-700 dark:text-neutral-200 cursor-pointer">
                         <Upload className="h-3.5 w-3.5 text-[#c6a15b]" />
@@ -848,6 +852,7 @@ export default function ApplyCampusAdminPage() {
               <div className="space-y-2.5 text-xs">
                 {[
                   { label: 'Institution Draft Saved', done: hasDraft },
+                  { label: 'College Logo Uploaded', done: Boolean(form.logoUrl) },
                   {
                     label: 'Signed Authorisation Uploaded',
                     done: uploadedCatSet.has('SIGNED_AUTHORISATION'),

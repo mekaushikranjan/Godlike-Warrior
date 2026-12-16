@@ -26,6 +26,7 @@ function DiscordIcon({ className = 'h-4 w-4' }: { className?: string }) {
 const CIRCUIT_LINKS = [
   { label: 'Tournaments', href: '/tournaments' },
   { label: 'Official Games', href: '/games' },
+  { label: 'Participating Colleges', href: '/colleges' },
   { label: 'About Circuit', href: '/about' },
   { label: 'Competition Pathway', href: '/about#pathway' },
 ];

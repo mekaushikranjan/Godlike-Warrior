@@ -185,6 +185,7 @@ router.put('/settings/about-images', requirePermission(PERMISSIONS.CONTENT_AND_C
   const incoming = req.body && typeof req.body === 'object' ? req.body : {};
   const allowedKeys = new Set([
     'heroBanner',
+    'collegesBanner',
     'beat1Stage',
     'beat2Ops',
     'beat3Arena',

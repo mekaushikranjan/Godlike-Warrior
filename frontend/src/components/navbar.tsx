@@ -40,6 +40,7 @@ interface NavItem {
 const PUBLIC_NAV_ITEMS: NavItem[] = [
   { href: '/', label: 'Home', icon: Home },
   { href: '/tournaments', label: 'Tournaments', icon: Trophy },
+  { href: '/colleges', label: 'Colleges', icon: GraduationCap },
   { href: '/about', label: 'About', icon: HelpCircle },
 ];
 
