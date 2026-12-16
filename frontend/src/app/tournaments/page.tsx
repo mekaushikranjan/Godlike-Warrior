@@ -67,14 +67,14 @@ export default function TournamentsPage() {
       <section className="relative overflow-hidden border-b border-neutral-800 bg-black px-6 py-16 text-white">
         <img
           src="/images/banners/arena-crimson.jpg"
-          alt="Godlike Warrior Tournaments Arena"
+          alt="Godlike Warriors Tournaments Arena"
           className="absolute inset-0 h-full w-full object-cover object-center opacity-50"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/65 to-black/45" />
 
         <div className="relative z-10 mx-auto max-w-6xl space-y-3">
           <span className="text-xs font-bold uppercase tracking-widest text-[#f3d383]">
-            Godlike Warrior Circuit
+            Godlike Warriors Circuit
           </span>
           <h1 className="font-display text-5xl font-black italic uppercase tracking-tight flex items-center gap-3 sm:text-6xl">
             <Trophy className="h-9 w-9 text-[#c6a15b]" />

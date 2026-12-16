@@ -18,7 +18,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'Godlike Warrior | India Esports Championship',
+  title: 'Godlike Warriors | India Esports Championship',
   description:
     'Join India’s multi-level esports championship — Campus Qualifiers to National Finals.',
   icons: {

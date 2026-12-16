@@ -173,8 +173,8 @@ router.post('/recover-password', async (req, res) => {
   if (user) {
     await dispatchNotification({
       email,
-      title: 'Godlike Warrior Password Recovery',
-      message: 'A password recovery request was received for your Godlike Warrior account.',
+      title: 'Godlike Warriors Password Recovery',
+      message: 'A password recovery request was received for your Godlike Warriors account.',
       category: 'SECURITY',
     });
   }

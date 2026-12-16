@@ -123,11 +123,11 @@ export function Navbar() {
         <Link
           href={isSuperAdmin ? '/super-admin' : '/'}
           className="flex h-20 shrink-0 items-center justify-center border-b border-neutral-200 bg-black p-2 dark:border-neutral-800"
-          title="Godlike Warrior"
+          title="Godlike Warriors"
         >
           <img
             src="/images/logo.jpg"
-            alt="Godlike Warrior Logo"
+            alt="Godlike Warriors Logo"
             className="h-14 w-14 object-contain"
           />
         </Link>
@@ -232,11 +232,11 @@ export function Navbar() {
           >
             <img
               src="/images/logo.jpg"
-              alt="Godlike Warrior Logo"
+              alt="Godlike Warriors Logo"
               className="h-9 w-9 rounded-md bg-black object-contain"
             />
             <span>
-              GODLIKE <span className="text-[#c6a15b]">WARRIOR</span>
+              GODLIKE <span className="text-[#c6a15b]">WARRIORS</span>
             </span>
           </Link>
         </div>
@@ -267,11 +267,11 @@ export function Navbar() {
               >
                 <img
                   src="/images/logo.jpg"
-                  alt="Godlike Warrior Logo"
+                  alt="Godlike Warriors Logo"
                   className="h-8 w-8 rounded bg-black object-contain"
                 />
                 <span>
-                  GODLIKE <span className="text-[#c6a15b]">WARRIOR</span>
+                  GODLIKE <span className="text-[#c6a15b]">WARRIORS</span>
                 </span>
               </Link>
               <button

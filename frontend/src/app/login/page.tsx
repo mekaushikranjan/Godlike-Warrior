@@ -299,7 +299,7 @@ export default function LoginPage() {
                 href="/signup"
                 className="flex w-full items-center justify-center rounded-lg bg-neutral-100 py-3 text-xs font-bold uppercase tracking-wider text-neutral-900 transition hover:bg-neutral-200 dark:border dark:border-neutral-800 dark:bg-black dark:text-white dark:hover:bg-neutral-900"
               >
-                CREATE A FREE GODLIKE WARRIOR ACCOUNT
+                CREATE A FREE GODLIKE WARRIORS ACCOUNT
               </Link>
             </form>
 

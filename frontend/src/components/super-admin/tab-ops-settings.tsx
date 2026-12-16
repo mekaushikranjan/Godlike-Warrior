@@ -341,12 +341,12 @@ const ABOUT_IMAGE_SLOTS: Array<{
   { key: 'beat2Ops', label: 'Program & Operations', group: 'Sections', fallback: '/images/about-organisers-ops.jpg' },
   { key: 'beat3Arena', label: 'Nationwide Footprint', group: 'Sections', fallback: '/images/hero-banner.jpg' },
   { key: 'beat4Perks', label: 'Pro Pathway & Bootcamp', group: 'Sections', fallback: '/images/about-stage-team.jpg' },
-  { key: 'teamPrakhar', label: 'Prakhar Ranjan (Head of Ops)', group: 'Core Team', fallback: '/images/team/prakhar.jpg' },
-  { key: 'teamSanjay', label: 'Sanjay Kumar Singh', group: 'Core Team', fallback: '/images/team/sanjay.jpg' },
-  { key: 'teamKrishna', label: 'Krishna', group: 'Core Team', fallback: '/images/team/krishna.jpg' },
+  { key: 'teamPrakhar', label: 'Prakhar Ranjan (Head of Ops)', group: 'Core Team', fallback: '/images/team/prakhar.png' },
+  { key: 'teamSanjay', label: 'Sanjoy Kumar Singh', group: 'Core Team', fallback: '/images/team/sanjoy.png' },
+  { key: 'teamKrishna', label: 'Krishna', group: 'Core Team', fallback: '/images/team/krishna.png' },
   { key: 'teamAsh', label: 'Ash', group: 'Core Team', fallback: '/images/team/ash.jpg' },
   { key: 'teamBhuvan', label: 'Bhuvan', group: 'Core Team', fallback: '/images/team/bhuvan.jpg' },
-  { key: 'teamAryan', label: 'Aryan', group: 'Core Team', fallback: '/images/team/aryan.jpg' },
+  { key: 'teamAryan', label: 'Aryan', group: 'Core Team', fallback: '/images/team/aryan.png' },
 ];
 
 export function ContentTab({

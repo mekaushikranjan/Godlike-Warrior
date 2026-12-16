@@ -201,7 +201,7 @@ export default function SignupPage() {
           <div className="text-center space-y-1.5">
             <h1 className="text-2xl font-bold tracking-tight">Create Account</h1>
             <p className="text-xs text-neutral-600 dark:text-neutral-300">
-              Sign up quickly with Google or create a free Godlike Warrior account.
+              Sign up quickly with Google or create a free Godlike Warriors account.
             </p>
           </div>
 

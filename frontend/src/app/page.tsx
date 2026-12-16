@@ -33,7 +33,7 @@ export default async function HomePage() {
       <section className="relative flex min-h-[78vh] w-full items-center justify-center overflow-hidden bg-black px-6 py-20 text-center text-white">
         <img
           src="/images/hero-banner.jpg"
-          alt="Godlike Warrior Arena"
+          alt="Godlike Warriors Arena"
           className="absolute inset-0 h-full w-full object-cover object-center opacity-90"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/35 to-black/85" />
@@ -45,7 +45,7 @@ export default async function HomePage() {
 
           <h1 className="font-display text-5xl font-black italic uppercase leading-none tracking-tight drop-shadow-2xl sm:text-7xl md:text-8xl md:whitespace-nowrap">
             <span className="text-white">GODLIKE </span>
-            <span className="text-logo-gold pr-2">WARRIOR</span>
+            <span className="text-logo-gold pr-2">WARRIORS</span>
           </h1>
 
           <p className="max-w-2xl text-sm font-bold uppercase tracking-wider text-neutral-100 sm:text-base">
@@ -91,7 +91,7 @@ export default async function HomePage() {
               href="/about"
               className="text-xs font-bold uppercase tracking-wider text-amber-700 hover:underline dark:text-[#e0b86b]"
             >
-              About Godlike Warrior →
+              About Godlike Warriors →
             </Link>
           </div>
 

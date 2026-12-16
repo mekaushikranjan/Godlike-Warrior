@@ -136,7 +136,7 @@ export function Footer() {
                 className={`${footerDisplayFont.className} flex -skew-x-12 flex-col text-4xl font-black uppercase leading-[0.92] tracking-[0.03em] text-white [-webkit-text-stroke:1.2px_#ffffff] sm:text-5xl lg:text-6xl`}
               >
                 <span>GODLIKE</span>
-                <span>WARRIOR</span>
+                <span>WARRIORS</span>
               </div>
               <div className="mt-2.5 text-xs font-bold uppercase tracking-[0.28em] text-[#c6a15b]">
                 India&apos;s Esports Circuit
@@ -170,10 +170,10 @@ export function Footer() {
             </span>
             <div className="flex items-center gap-2">
               {[
-                { label: 'Instagram', icon: Instagram, href: 'https://instagram.com' },
-                { label: 'YouTube', icon: Youtube, href: 'https://youtube.com' },
-                { label: 'X', icon: XIcon, href: 'https://x.com' },
-                { label: 'Discord', icon: DiscordIcon, href: 'https://discord.com' },
+                { label: 'Instagram', icon: Instagram, href: 'https://www.instagram.com/godlike.warriors/' },
+                { label: 'YouTube', icon: Youtube, href: 'https://www.youtube.com/@GodLikeWarriors0' },
+                { label: 'X', icon: XIcon, href: 'https://x.com/GodLikeWarriors' },
+                { label: 'Discord', icon: DiscordIcon, href: 'https://discord.gg/Pum9J6eHS7' },
               ].map((s) => {
                 const Icon = s.icon;
                 return (

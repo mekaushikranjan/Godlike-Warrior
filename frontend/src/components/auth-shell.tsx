@@ -61,7 +61,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         <div className="mb-4 flex justify-center">
           <img
             src="/images/logo.jpg"
-            alt="Godlike Warrior Logo"
+            alt="Godlike Warriors Logo"
             className="h-16 w-16 rounded-xl bg-black p-1 object-contain"
           />
         </div>
