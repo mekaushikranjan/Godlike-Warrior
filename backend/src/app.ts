@@ -26,10 +26,20 @@ if (process.env.SENTRY_DSN) {
 export function createApp() {
   const app = express();
 
+  const allowedOrigins = (process.env.FRONTEND_URL || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
   app.use(helmet());
   app.use(
     cors({
-      origin: process.env.FRONTEND_URL,
+      origin:
+        allowedOrigins.length === 0
+          ? undefined
+          : allowedOrigins.length === 1
+            ? allowedOrigins[0]
+            : allowedOrigins,
       credentials: true,
     })
   );
@@ -83,3 +93,6 @@ export function createApp() {
 
   return app;
 }
+
+const app = createApp();
+export default app;
