@@ -16,7 +16,11 @@ import {
 import { recordAuditLog } from '../lib/audit';
 import { detectSeasonClashes } from '../services/clash.service';
 import { emitBracketUpdate } from '../lib/realtime';
-import { notifyAllSuperAdmins, notifyCollegeAdmins } from '../services/notifications.service';
+import {
+  notifyAllSuperAdmins,
+  notifyCollegeAdmins,
+  notifySubscribersOfTournament,
+} from '../services/notifications.service';
 
 const router = Router();
 
@@ -85,9 +89,30 @@ router.patch(
   requireAdminTotp,
   requirePermission(PERMISSIONS.GAME_MANAGE),
   async (req, res) => {
+    const allowedFields = [
+      'name',
+      'shortCode',
+      'logoUrl',
+      'bannerUrl',
+      'teamSize',
+      'substitutesCount',
+      'inGameRoles',
+      'statFields',
+      'mapsAndModes',
+      'formats',
+      'scoringConfig',
+      'rulesMarkdown',
+      'isRetired',
+    ] as const;
+    const data: Record<string, any> = {};
+    for (const key of allowedFields) {
+      if (req.body?.[key] !== undefined) {
+        data[key] = req.body[key];
+      }
+    }
     const game = await prisma.game.update({
       where: { id: req.params.id },
-      data: req.body,
+      data,
     });
     return res.json({ game });
   }
@@ -388,6 +413,12 @@ router.post('/tournaments', authenticate, requireAdminTotp, async (req, res) => 
     },
     include: { game: true },
   });
+
+  if (tournament.isApproved) {
+    notifySubscribersOfTournament(tournament).catch((err) =>
+      console.error('[NewsletterBroadcastError]', err)
+    );
+  }
 
   return res.status(201).json({ tournament });
 });

@@ -16,11 +16,13 @@ export function SubscribeBanner() {
     setMsg(null);
     setLoading(true);
     try {
-      await apiFetch('/auth/otp/request', {
+      const res = await apiFetch<{ message?: string }>('/public/subscribe', {
         method: 'POST',
-        body: JSON.stringify({ identifier: email, channel: 'EMAIL' }),
+        body: JSON.stringify({ email }),
       });
-      setMsg('Subscribed! Check your inbox for tournament updates and verification.');
+      setMsg(
+        res.message || 'Subscribed! You will receive tournament updates and schedules in your inbox.'
+      );
       setEmail('');
     } catch (error: any) {
       setErr(error.message || 'Unable to subscribe right now.');

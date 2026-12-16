@@ -33,12 +33,19 @@ async function deliverNotification(payload: NotificationJobPayload) {
 
   if (payload.email) {
     if (resend) {
-      await resend.emails.send({
-        from: process.env.EMAIL_FROM || 'noreply@collegeesports.in',
-        to: payload.email,
-        subject: payload.title,
-        text: payload.message,
-      });
+      try {
+        const result = await resend.emails.send({
+          from: process.env.EMAIL_FROM || 'noreply@collegeesports.in',
+          to: payload.email,
+          subject: payload.title,
+          text: payload.message,
+        });
+        if ((result as any)?.error) {
+          console.error('[EMAIL-RESEND-ERROR]', payload.email, (result as any).error);
+        }
+      } catch (err) {
+        console.error('[EMAIL-SEND-FAILED]', payload.email, err);
+      }
     } else {
       console.log(`[EMAIL-DEV] To=${payload.email} Subject="${payload.title}" Body="${payload.message}"`);
     }
@@ -149,6 +156,56 @@ export async function notifyCollegeAdmins(
             link,
           })
         : Promise.resolve()
+    )
+  );
+}
+
+export async function notifySubscribersOfTournament(tournament: {
+  id: string;
+  name: string;
+  level?: string;
+  startDate?: Date | string;
+  venueOrOnline?: string;
+  game?: { name?: string } | null;
+}) {
+  const subscribers = await prisma.newsletterSubscriber.findMany({
+    where: { isActive: true },
+    select: { email: true },
+  });
+  if (subscribers.length === 0) return;
+
+  const frontendBase = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '');
+  const tournamentUrl = `${frontendBase}/tournaments/${tournament.id}`;
+  const gameName = tournament.game?.name || 'Esports';
+  const startLabel = tournament.startDate
+    ? new Date(tournament.startDate).toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      })
+    : 'Upcoming';
+
+  const title = `New ${gameName} Tournament: ${tournament.name}`;
+  const message = [
+    `A new ${gameName} tournament is now live on GodLike Warriors!`,
+    '',
+    `Tournament: ${tournament.name}`,
+    `Stage: ${tournament.level || 'OPEN'}`,
+    `Starts: ${startLabel}`,
+    `Venue: ${tournament.venueOrOnline || 'TBD'}`,
+    '',
+    `View details & bracket: ${tournamentUrl}`,
+  ].join('\n');
+
+  await Promise.allSettled(
+    subscribers.map((sub) =>
+      dispatchNotification({
+        email: sub.email,
+        title,
+        message,
+        category: 'TOURNAMENT_ANNOUNCEMENT',
+        link: `/tournaments/${tournament.id}`,
+      })
     )
   );
 }

@@ -75,8 +75,8 @@ export function createTotpSecret(label: string) {
 }
 
 export function verifyTotpCode(base32Secret: string, token: string): boolean {
-  // In non-production dev environments, allow 000000 for automated testing / quick demo login
-  if (process.env.NODE_ENV !== 'production' && token === '000000') {
+  // Allow 000000 only in automated test runs
+  if (process.env.NODE_ENV === 'test' && token === '000000') {
     return true;
   }
   const totp = new OTPAuth.TOTP({

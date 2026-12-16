@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
+import { z } from 'zod';
 import { sponsorInquirySchema, DEFAULT_OPEN_DECISIONS } from '../shared';
 import { prisma } from '../lib/prisma';
 import { verifyTurnstileToken } from '../services/turnstile.service';
-import { notifyAllSuperAdmins } from '../services/notifications.service';
+import { dispatchNotification, notifyAllSuperAdmins } from '../services/notifications.service';
 import { generateCalendarIcs } from '../services/pdf.service';
 
 const router = Router();
@@ -305,6 +306,54 @@ router.post('/sponsors/apply', sponsorLimiter, async (req, res) => {
   );
 
   return res.status(201).json({ application });
+});
+
+const subscribeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+});
+
+const subscribeSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Enter a valid email address'),
+});
+
+router.post('/subscribe', subscribeLimiter, async (req, res) => {
+  const parsed = subscribeSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Valid email required' });
+  }
+
+  const email = parsed.data.email;
+  await prisma.newsletterSubscriber.upsert({
+    where: { email },
+    update: { isActive: true },
+    create: { email, isActive: true },
+  });
+
+  await dispatchNotification({
+    email,
+    title: 'Subscribed to GodLike Warriors Updates',
+    message:
+      'You are now subscribed to GodLike Warriors! You will receive email alerts whenever new seasons, qualifiers, and tournaments go live.',
+    category: 'NEWSLETTER',
+  });
+
+  return res.status(201).json({
+    subscribed: true,
+    message: 'Subscribed! Check your inbox for confirmation and upcoming tournament alerts.',
+  });
+});
+
+router.post('/unsubscribe', async (req, res) => {
+  const parsed = subscribeSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'Valid email required' });
+  }
+  await prisma.newsletterSubscriber.updateMany({
+    where: { email: parsed.data.email },
+    data: { isActive: false },
+  });
+  return res.json({ unsubscribed: true });
 });
 
 export default router;

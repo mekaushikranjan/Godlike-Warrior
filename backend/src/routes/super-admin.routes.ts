@@ -270,6 +270,16 @@ router.post('/staff', requirePermission(PERMISSIONS.STAFF_MANAGE_ADMINS), async 
       customPermissions,
       lastAccessReviewAt: new Date(),
     },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phone: true,
+      role: true,
+      customPermissions: true,
+      isActive: true,
+      createdAt: true,
+    },
   });
 
   await recordAuditLog({

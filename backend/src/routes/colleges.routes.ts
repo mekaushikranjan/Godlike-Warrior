@@ -20,7 +20,24 @@ import { generateAuthorisationPdf } from '../services/pdf.service';
 import { dispatchNotification, notifyAllSuperAdmins } from '../services/notifications.service';
 
 const router = Router();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const ALLOWED_DOC_MIMES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (!ALLOWED_DOC_MIMES.has(file.mimetype)) {
+      cb(new Error('Only PDF, JPG, PNG, or WebP files are allowed for institutional proofs.'));
+      return;
+    }
+    cb(null, true);
+  },
+});
 
 function slugify(input: string): string {
   return input

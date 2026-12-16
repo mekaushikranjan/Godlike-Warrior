@@ -27,9 +27,16 @@ const authLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+const strictOtpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 router.use(authLimiter);
 
-router.post('/otp/request', async (req, res) => {
+router.post('/otp/request', strictOtpLimiter, async (req, res) => {
   const parsed = otpRequestSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.flatten() });
@@ -41,9 +48,9 @@ router.post('/otp/request', async (req, res) => {
   }
 
   const rawCode =
-    process.env.NODE_ENV === 'production'
-      ? String(crypto.randomInt(100000, 999999))
-      : '123456';
+    process.env.NODE_ENV === 'test'
+      ? '123456'
+      : String(crypto.randomInt(100000, 999999));
   const codeHash = await bcrypt.hash(rawCode, 8);
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
@@ -63,11 +70,11 @@ router.post('/otp/request', async (req, res) => {
     sent: true,
     channel,
     expiresAt,
-    ...(process.env.NODE_ENV !== 'production' ? { devCode: rawCode } : {}),
+    ...(process.env.NODE_ENV === 'test' ? { devCode: rawCode } : {}),
   });
 });
 
-router.post('/otp/verify', async (req, res) => {
+router.post('/otp/verify', strictOtpLimiter, async (req, res) => {
   const parsed = otpVerifySchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.flatten() });
@@ -96,10 +103,12 @@ router.post('/otp/verify', async (req, res) => {
         email: isEmail ? identifier : null,
         phone: !isEmail ? identifier : null,
         name: parsed.data.name || identifier.split('@')[0],
-        role: 'COLLEGE_ADMIN',
+        role: 'PLAYER',
       },
       include: { collegeAdminOf: { select: { id: true, status: true, name: true } } },
     });
+  } else if (!user.isActive || user.isSuspended) {
+    return res.status(403).json({ error: 'Account is suspended or inactive' });
   }
 
   const token = signAccessToken({
@@ -363,10 +372,13 @@ router.post('/neon-session', async (req, res) => {
           name: sessionData.user?.name || email.split('@')[0],
           oauthProvider: 'neon-auth',
           oauthProviderId: sessionData.user?.id || null,
-          role: 'COLLEGE_ADMIN',
+          emailVerified: true,
+          role: 'PLAYER',
         },
         include: { collegeAdminOf: { select: { id: true, status: true, name: true } } },
       });
+    } else if (!user.isActive || user.isSuspended) {
+      return res.status(403).json({ error: 'Account is suspended or inactive' });
     }
 
     const token = signAccessToken({
