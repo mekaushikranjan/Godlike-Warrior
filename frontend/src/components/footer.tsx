@@ -33,9 +33,9 @@ const CIRCUIT_LINKS = [
 ];
 
 const GOVERNANCE_LINKS = [
-  { label: 'Rules & Fair Play', href: '/about#guardrails' },
-  { label: 'DPDP Act & Data Privacy', href: '/about#guardrails' },
-  { label: 'Frequently Asked Questions', href: '/about#faq' },
+  { label: 'Rules & Fair Play', href: '/rules' },
+  { label: 'DPDP Act & Data Privacy', href: '/privacy' },
+  { label: 'Frequently Asked Questions', href: '/faq' },
 ];
 
 export function Footer() {
