@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { CardGridSkeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -118,7 +119,7 @@ export default function SponsorsPage() {
           </div>
 
           {loading ? (
-            <Card className="p-8 text-center text-sm text-neutral-500">Loading sponsors...</Card>
+            <CardGridSkeleton cards={6} withHero={false} />
           ) : sponsors.length === 0 ? (
             <Card className="flex flex-col items-center justify-between gap-4 p-8 text-center sm:flex-row sm:text-left">
               <div className="space-y-1">

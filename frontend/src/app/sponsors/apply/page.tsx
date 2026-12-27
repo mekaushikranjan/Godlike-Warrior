@@ -1,6 +1,7 @@
 'use client';
 
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import { FormSkeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -510,13 +511,7 @@ function SponsorApplyContent() {
 
 export default function SponsorApplyPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-4xl p-10 text-sm text-neutral-500">
-          Loading sponsor application...
-        </div>
-      }
-    >
+    <Suspense fallback={<FormSkeleton />}>
       <SponsorApplyContent />
     </Suspense>
   );

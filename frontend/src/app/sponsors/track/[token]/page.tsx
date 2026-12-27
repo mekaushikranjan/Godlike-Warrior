@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { DetailPageSkeleton } from '@/components/ui/skeleton';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -70,11 +71,14 @@ export default function SponsorTrackerPage() {
   }
 
   if (!app) {
-    return (
-      <div className="mx-auto max-w-3xl p-10 text-sm text-neutral-500">
-        {err || 'Loading sponsor application tracker...'}
-      </div>
-    );
+    if (err) {
+      return (
+        <div className="mx-auto max-w-3xl p-10 text-sm text-rose-500">
+          {err}
+        </div>
+      );
+    }
+    return <DetailPageSkeleton />;
   }
 
   return (

@@ -4,7 +4,7 @@ import { API_BASE } from '@/lib/api';
 import { FaqAccordion, type FaqItem } from '@/components/faq-accordion';
 import { Card } from '@/components/ui/primitives';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 30;
 
 const DEFAULT_FAQS: FaqItem[] = [
   {
@@ -42,7 +42,7 @@ const DEFAULT_FAQS: FaqItem[] = [
 async function getPublishedFaqs(): Promise<FaqItem[]> {
   try {
     if (!API_BASE) return [];
-    const res = await fetch(`${API_BASE}/public/overview`, { cache: 'no-store' });
+    const res = await fetch(`${API_BASE}/public/overview`, { next: { revalidate: 30 } });
     if (!res.ok) return [];
     const data = await res.json();
     return Array.isArray(data?.faqs) ? data.faqs : [];

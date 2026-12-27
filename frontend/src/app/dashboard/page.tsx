@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import { DashboardSkeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -140,7 +141,7 @@ export default function DashboardPage() {
   }, [loading, user, router]);
 
   if (loading || !user) {
-    return null;
+    return <DashboardSkeleton />;
   }
 
   const memberships = profile?.playerRecord?.teamMemberships || [];

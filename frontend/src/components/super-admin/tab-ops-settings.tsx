@@ -32,7 +32,8 @@ export type AdminTabId =
   | 'sponsors'
   | 'content'
   | 'users'
-  | 'settings';
+  | 'settings'
+  | 'webhooks';
 
 const LABEL_CLASS =
   'mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400';

@@ -6,6 +6,7 @@ import multer from 'multer';
 import { z } from 'zod';
 import { sponsorInquirySchema, DEFAULT_OPEN_DECISIONS } from '../shared';
 import { prisma } from '../lib/prisma';
+import { cacheGetOrSet } from '../lib/cache';
 import { verifyTurnstileToken } from '../services/turnstile.service';
 import { dispatchNotification, notifyAllSuperAdmins } from '../services/notifications.service';
 import { generateCalendarIcs } from '../services/pdf.service';
@@ -38,87 +39,101 @@ const sponsorLimiter = rateLimit({
 });
 
 router.get('/overview', async (_req, res) => {
-  const [activeSeason, games, tournaments, collegesCount, news, faqs, settings, aboutImagesSetting] =
-    await Promise.all([
-      prisma.season.findFirst({
-        where: { status: { in: ['PUBLISHED', 'RUNNING'] } },
-        orderBy: { startDate: 'desc' },
-      }),
-      prisma.game.findMany({ where: { isRetired: false }, orderBy: { name: 'asc' } }),
-      prisma.tournament.findMany({
-        where: { isApproved: true },
-        include: { game: true, _count: { select: { entries: true, matches: true } } },
-        orderBy: { startDate: 'asc' },
-        take: 8,
-      }),
-      prisma.college.count({ where: { isPublicLive: true, status: 'APPROVED' } }),
-      prisma.contentItem.findMany({
-        where: { isPublished: true, kind: 'NEWS' },
-        orderBy: { createdAt: 'desc' },
-        take: 4,
-      }),
-      prisma.contentItem.findMany({
-        where: { isPublished: true, kind: 'FAQ' },
-        orderBy: { createdAt: 'asc' },
-      }),
-      prisma.platformSetting.findUnique({ where: { key: 'open_decisions' } }),
-      prisma.platformSetting.findUnique({ where: { key: 'about_images' } }),
-    ]);
+  const payload = await cacheGetOrSet('pub:overview', 30, async () => {
+    const [activeSeason, games, tournaments, collegesCount, news, faqs, settings, aboutImagesSetting] =
+      await Promise.all([
+        prisma.season.findFirst({
+          where: { status: { in: ['PUBLISHED', 'RUNNING'] } },
+          orderBy: { startDate: 'desc' },
+        }),
+        prisma.game.findMany({ where: { isRetired: false }, orderBy: { name: 'asc' } }),
+        prisma.tournament.findMany({
+          where: { isApproved: true },
+          include: { game: true, _count: { select: { entries: true, matches: true } } },
+          orderBy: { startDate: 'asc' },
+          take: 8,
+        }),
+        prisma.college.count({ where: { isPublicLive: true, status: 'APPROVED' } }),
+        prisma.contentItem.findMany({
+          where: { isPublished: true, kind: 'NEWS' },
+          orderBy: { createdAt: 'desc' },
+          take: 4,
+        }),
+        prisma.contentItem.findMany({
+          where: { isPublished: true, kind: 'FAQ' },
+          orderBy: { createdAt: 'asc' },
+        }),
+        prisma.platformSetting.findUnique({ where: { key: 'open_decisions' } }),
+        prisma.platformSetting.findUnique({ where: { key: 'about_images' } }),
+      ]);
 
-  return res.json({
-    activeSeason,
-    games,
-    tournaments,
-    stats: {
-      liveColleges: collegesCount,
-      activeGames: games.length,
-      scheduledTournaments: tournaments.length,
-    },
-    news,
-    faqs,
-    openDecisions: settings?.value ?? DEFAULT_OPEN_DECISIONS,
-    aboutImages: aboutImagesSetting?.value ?? {},
+    return {
+      activeSeason,
+      games,
+      tournaments,
+      stats: {
+        liveColleges: collegesCount,
+        activeGames: games.length,
+        scheduledTournaments: tournaments.length,
+      },
+      news,
+      faqs,
+      openDecisions: settings?.value ?? DEFAULT_OPEN_DECISIONS,
+      aboutImages: aboutImagesSetting?.value ?? {},
+    };
   });
+
+  res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+  return res.json(payload);
 });
 
 router.get('/colleges', async (req, res) => {
   const search = String(req.query.q || '').trim();
   const state = String(req.query.state || '').trim();
-  const colleges = await prisma.college.findMany({
-    where: {
-      isPublicLive: true,
-      status: 'APPROVED',
-      ...(search
-        ? {
-            OR: [
-              { name: { contains: search, mode: 'insensitive' } },
-              { city: { contains: search, mode: 'insensitive' } },
-              { state: { contains: search, mode: 'insensitive' } },
-              { affiliatedUniversity: { contains: search, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
-      ...(state ? { state: { equals: state, mode: 'insensitive' } } : {}),
-    },
-    select: {
-      id: true,
-      slug: true,
-      name: true,
-      type: true,
-      affiliatedUniversity: true,
-      city: true,
-      state: true,
-      officialWebsite: true,
-      logoUrl: true,
-      description: true,
-      adminUser: {
-        select: { name: true },
-      },
-      _count: { select: { teams: true, players: true } },
-    },
-    orderBy: { name: 'asc' },
+  const cacheKey = `pub:colleges:${search.toLowerCase()}:${state.toLowerCase()}`;
+  const payload = await cacheGetOrSet(cacheKey, 30, async () => {
+    const [colleges, aboutImagesSetting] = await Promise.all([
+      prisma.college.findMany({
+        where: {
+          isPublicLive: true,
+          status: 'APPROVED',
+          ...(search
+            ? {
+                OR: [
+                  { name: { contains: search, mode: 'insensitive' } },
+                  { city: { contains: search, mode: 'insensitive' } },
+                  { state: { contains: search, mode: 'insensitive' } },
+                  { affiliatedUniversity: { contains: search, mode: 'insensitive' } },
+                ],
+              }
+            : {}),
+          ...(state ? { state: { equals: state, mode: 'insensitive' } } : {}),
+        },
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          type: true,
+          affiliatedUniversity: true,
+          city: true,
+          state: true,
+          officialWebsite: true,
+          logoUrl: true,
+          description: true,
+          adminUser: {
+            select: { name: true },
+          },
+          _count: { select: { teams: true, players: true } },
+        },
+        orderBy: { name: 'asc' },
+      }),
+      prisma.platformSetting.findUnique({ where: { key: 'about_images' } }),
+    ]);
+    const aboutImages = (aboutImagesSetting?.value as Record<string, string>) || {};
+    return { colleges, collegesBanner: aboutImages.collegesBanner || null };
   });
-  return res.json({ colleges });
+  res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+  return res.json(payload);
 });
 
 router.get('/colleges/:slug', async (req, res) => {
@@ -227,17 +242,74 @@ router.get('/tournaments/:id', async (req, res) => {
         where: { status: { in: ['APPROVED', 'QUALIFIED_ACCEPTED'] } },
         include: {
           college: { select: { id: true, name: true, slug: true, city: true, state: true } },
-          team: { select: { id: true, name: true } },
+          team: { select: { id: true, name: true, logoUrl: true } },
         },
         orderBy: { seed: 'asc' },
       },
+      groups: {
+        orderBy: { order: 'asc' },
+        include: {
+          teams: {
+            orderBy: [{ rank: 'asc' }, { points: 'desc' }, { seed: 'asc' }],
+            include: {
+              team: {
+                select: {
+                  id: true,
+                  name: true,
+                  logoUrl: true,
+                  college: { select: { id: true, name: true, slug: true, city: true } },
+                },
+              },
+            },
+          },
+          matches: {
+            orderBy: [{ roundNumber: 'asc' }, { matchNumber: 'asc' }],
+            include: {
+              teamA: { select: { id: true, name: true, logoUrl: true, college: { select: { name: true, slug: true } } } },
+              teamB: { select: { id: true, name: true, logoUrl: true, college: { select: { name: true, slug: true } } } },
+              winnerTeam: { select: { id: true, name: true } },
+            },
+          },
+        },
+      },
+      stages: {
+        orderBy: { order: 'asc' },
+        include: {
+          teams: {
+            include: {
+              team: {
+                select: {
+                  id: true,
+                  name: true,
+                  college: { select: { id: true, name: true, slug: true, city: true } },
+                },
+              },
+            },
+            orderBy: [{ seed: 'asc' }, { points: 'desc' }, { wins: 'desc' }, { createdAt: 'asc' }],
+          },
+          matches: {
+            include: {
+              teamA: { select: { id: true, name: true, college: { select: { name: true, slug: true } } } },
+              teamB: { select: { id: true, name: true, college: { select: { name: true, slug: true } } } },
+              winnerTeam: { select: { id: true, name: true } },
+            },
+            orderBy: [{ roundNumber: 'asc' }, { matchNumber: 'asc' }],
+          },
+        },
+      },
       matches: {
         include: {
-          teamA: { select: { id: true, name: true, college: { select: { name: true, slug: true } } } },
-          teamB: { select: { id: true, name: true, college: { select: { name: true, slug: true } } } },
+          teamA: { select: { id: true, name: true, logoUrl: true, college: { select: { name: true, slug: true } } } },
+          teamB: { select: { id: true, name: true, logoUrl: true, college: { select: { name: true, slug: true } } } },
           winnerTeam: { select: { id: true, name: true } },
+          participants: {
+            orderBy: { placement: 'asc' },
+            include: {
+              team: { select: { id: true, name: true, logoUrl: true } },
+            },
+          },
         },
-        orderBy: [{ roundNumber: 'asc' }, { matchNumber: 'asc' }],
+        orderBy: [{ bracketType: 'asc' }, { roundNumber: 'asc' }, { matchNumber: 'asc' }],
       },
       sponsorApplications: {
         where: { status: { in: ['APPROVED', 'ACTIVE', 'LIVE'] } },

@@ -23,6 +23,7 @@ import {
 } from './tab-ops-settings';
 import { CollegesTab, PlayersTeamsTab, UsersStaffTab } from './tab-colleges-players';
 import { TournamentsTab, DisputesTab, GamesSeasonsTab } from './tab-tournaments-disputes';
+import { WebhooksTab } from './tab-webhooks';
 
 const TAB_ROUTES: Record<AdminTabId, string> = {
   overview: '/super-admin',
@@ -35,6 +36,7 @@ const TAB_ROUTES: Record<AdminTabId, string> = {
   content: '/super-admin/content',
   users: '/super-admin/users',
   settings: '/super-admin/settings',
+  webhooks: '/super-admin/webhooks',
 };
 
 const TAB_TITLES: Record<AdminTabId, string> = {
@@ -48,6 +50,7 @@ const TAB_TITLES: Record<AdminTabId, string> = {
   content: 'Content & Broadcasts',
   users: 'Users & Staff',
   settings: 'Settings & Audit',
+  webhooks: 'Webhooks & Integrations',
 };
 
 const TAB_SUBTITLES: Record<AdminTabId, string> = {
@@ -61,6 +64,7 @@ const TAB_SUBTITLES: Record<AdminTabId, string> = {
   content: 'Publish CMS blocks and broadcast targeted announcements.',
   users: 'Search platform accounts, assign roles, and manage Super Admin staff.',
   settings: 'Configure governance rules and inspect the immutable audit trail.',
+  webhooks: 'Manage outgoing webhooks, Discord embeds, signing secrets, and delivery logs.',
 };
 
 export function SuperAdminConsole({ initialTab = 'overview' }: { initialTab?: AdminTabId }) {
@@ -451,6 +455,7 @@ export function SuperAdminConsole({ initialTab = 'overview' }: { initialTab?: Ad
                 onNotify={onNotify}
               />
             )}
+            {tab === 'webhooks' && <WebhooksTab onNotify={onNotify} />}
           </>
         )}
       </div>

@@ -1,14 +1,23 @@
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import {
+  ArrowRight,
+  CalendarCheck2,
+  Compass,
+  Scale,
+  ShieldCheck,
+  Sparkles,
+  Trophy,
+  Users,
+} from 'lucide-react';
 import { API_BASE } from '@/lib/api';
 import { FaqAccordion } from '@/components/faq-accordion';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 30;
 
 async function getAboutData() {
   try {
     if (!API_BASE) return null;
-    const res = await fetch(`${API_BASE}/public/overview`, { cache: 'no-store' });
+    const res = await fetch(`${API_BASE}/public/overview`, { next: { revalidate: 30 } });
     if (!res.ok) return null;
     return res.json();
   } catch {
@@ -84,18 +93,27 @@ const STAGES = [
 const GUARDRAILS = [
   {
     num: '01',
+    icon: Scale,
     title: 'Dual-Review Match Integrity',
     text: 'Results above campus level require verified screenshots or video proof and official sign-off. Any correction to a locked score demands a written reason, independent second-reviewer approval, and a permanent audit record.',
+    href: '/rules',
+    cta: 'Read Fair Play Rules',
   },
   {
     num: '02',
+    icon: CalendarCheck2,
     title: 'Structured Season Calendars',
     text: 'Every academic cycle is mapped in advance with automated clash checks around university exam periods, festivals, same-game overlaps, and advancement buffers—notifying organisers instantly if dates move.',
+    href: '/tournaments',
+    cta: 'View Season Schedule',
   },
   {
     num: '03',
+    icon: ShieldCheck,
     title: 'Vetted Sponsors & DPDP Security',
     text: 'Sponsor partners are vetted for student-safe compliance (excluding betting, gambling, tobacco, alcohol, and adult categories), while two-factor login and AES-256 encrypted documents protect every participant record.',
+    href: '/privacy',
+    cta: 'DPDP Privacy Policy',
   },
 ];
 
@@ -103,25 +121,33 @@ export default async function AboutPage() {
   const data = await getAboutData();
   const faqs = data?.faqs || [];
   const aboutImages: Record<string, string> = data?.aboutImages || {};
+  const leadMember = CORE_TEAM[0];
+  const restTeam = CORE_TEAM.slice(1);
 
   return (
     <div className="pb-24">
-      {/* Redesigned Stage Hero */}
-      <section className="relative overflow-hidden border-b border-neutral-800 bg-black px-6 py-20 text-white">
+      {/* Cinematic Stage Hero (no filter pills) */}
+      <section className="relative overflow-hidden border-b border-neutral-800 bg-black px-5 py-14 text-white sm:px-6 sm:py-24">
         <img
           src={aboutImages.heroBanner || '/images/hero-banner.jpg'}
           alt="GodLike Warriors Championship Stage"
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-55" loading="lazy" decoding="async"
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-55"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 to-black/35" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/65 to-black/35" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/40" />
 
-        <div className="relative z-10 mx-auto max-w-6xl">
+        <div className="relative z-10 mx-auto max-w-6xl space-y-7">
           <div className="max-w-3xl space-y-4">
-            <span className="inline-block rounded-md bg-[#c6a15b] px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-black">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-[#c6a15b] px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-black shadow">
+              <Sparkles className="h-3.5 w-3.5" />
               About GodLike Warriors
             </span>
-            <h1 className="font-display text-5xl font-black italic uppercase leading-[0.95] tracking-tight sm:text-6xl md:text-7xl">
-              INDIA&apos;S ESPORTS CIRCUIT
+            <h1 className="font-display text-5xl font-black italic uppercase leading-[0.94] tracking-tight sm:text-6xl md:text-7xl">
+              INDIA&apos;S ESPORTS{' '}
+              <span className="bg-gradient-to-r from-[#f3d383] via-[#e0b86b] to-[#c6a15b] bg-clip-text text-transparent">
+                CIRCUIT
+              </span>
             </h1>
             <p className="text-sm leading-relaxed text-neutral-200 sm:text-base">
               Launched by <strong>GodLike Esports</strong>, the <strong>GodLike Warriors</strong>{' '}
@@ -130,25 +156,44 @@ export default async function AboutPage() {
               emerging hubs like Patna, Guwahati, and Bhubaneswar.
             </p>
           </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/tournaments"
+              className="gold-gradient inline-flex items-center gap-2 rounded-xl px-5 py-3 text-xs font-bold uppercase tracking-wider text-black shadow transition"
+            >
+              <Trophy className="h-4 w-4" />
+              Explore Tournaments
+            </Link>
+            <Link
+              href="/colleges"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-black/60 px-5 py-3 text-xs font-bold uppercase tracking-wider text-white backdrop-blur transition hover:border-[#c6a15b] hover:text-[#f3d383]"
+            >
+              Participating Colleges
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
       </section>
 
-      <div className="mx-auto mt-16 max-w-6xl space-y-24 px-4">
+      <div className="mx-auto mt-10 max-w-6xl space-y-16 px-4 sm:mt-16 sm:space-y-24 sm:px-6">
         {/* Beat 1: Image Left / Text Right — The Movement */}
-        <section className="grid items-center gap-12 lg:grid-cols-2">
-          <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-black shadow-xl dark:border-neutral-800">
+        <section id="movement" className="grid items-center gap-6 lg:grid-cols-12 lg:gap-12">
+          <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-950 shadow-xl dark:border-neutral-800 sm:rounded-3xl lg:col-span-6">
             <img
               src={aboutImages.beat1Stage || '/images/about-stage-team.jpg'}
               alt="GodLike Warriors championship stage"
-              className="aspect-[16/10] w-full object-cover" loading="lazy" decoding="async"
+              loading="lazy"
+              decoding="async"
+              className="aspect-[16/10] w-full object-cover"
             />
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-3 sm:space-y-4 lg:col-span-6">
             <span className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-[#e0b86b]">
               The Movement
             </span>
-            <h2 className="font-display text-3xl font-black uppercase leading-tight tracking-tight text-neutral-950 dark:text-white sm:text-4xl">
+            <h2 className="font-display text-2xl font-black uppercase leading-tight tracking-tight text-neutral-950 dark:text-white sm:text-4xl">
               From Grassroots To The National Stage
             </h2>
             <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-200">
@@ -160,31 +205,29 @@ export default async function AboutPage() {
             <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-200">
               <strong>GodLike Warriors</strong> brings that same competitive discipline to
               campuses and cities across India—equipping Campus Leaders and City Foremen to form
-              gaming clubs, activate local LAN cafes, and give everyday players a fair, merit-based
-              path upward.
+              gaming clubs, activate local LAN cafes, and give everyday players a fair,
+              merit-based path upward.
             </p>
           </div>
         </section>
 
         {/* Beat 2: Text Left / Image Right — GodLike Warriors Program */}
-        <section className="grid items-center gap-12 lg:grid-cols-2">
-          <div className="order-2 space-y-5 lg:order-1">
+        <section id="program" className="grid items-center gap-6 lg:grid-cols-12 lg:gap-12">
+          <div className="order-2 space-y-4 lg:order-1 lg:col-span-6">
             <span className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-[#e0b86b]">
               GodLike Warriors Program
             </span>
-            <h2 className="font-display text-3xl font-black uppercase leading-tight tracking-tight text-neutral-950 dark:text-white sm:text-4xl">
+            <h2 className="font-display text-2xl font-black uppercase leading-tight tracking-tight text-neutral-950 dark:text-white sm:text-4xl">
               Campus Managers &amp; City Foremen
             </h2>
-            <div className="space-y-4 text-sm leading-relaxed text-neutral-700 dark:text-neutral-200">
+            <div className="space-y-3 text-sm leading-relaxed text-neutral-700 dark:text-neutral-200">
               <p>
                 <strong className="text-neutral-950 dark:text-white">
                   Campus Managers &amp; City Foremen:
                 </strong>{' '}
-                GodLike Warriors recruits passionate leaders in two distinct roles—Campus Managers
-                who form college esports committees, partner with faculty mentors and IT teams for
-                gaming lounges, and run campus events; and City Foremen who turn local internet
-                cafes into LAN hubs, host city qualifiers, and bring in regional tech and food
-                partners.
+                Campus Managers form college esports committees, partner with faculty mentors and IT
+                teams for gaming lounges, and run campus events; City Foremen turn local internet
+                cafes into LAN hubs, host city qualifiers, and bring in regional partners.
               </p>
               <p>
                 <strong className="text-neutral-950 dark:text-white">
@@ -192,88 +235,93 @@ export default async function AboutPage() {
                 </strong>{' '}
                 Selected Warriors gain direct interaction with GodLike Esports management, creators,
                 and pro rosters, official platform features, early access to merchandise,
-                incentivized leadership opportunities, and invitations to visit the official GodLike
-                bootcamp.
+                incentivized roles, and invitations to visit the official GodLike bootcamp.
               </p>
             </div>
           </div>
 
-          <div className="order-1 overflow-hidden rounded-2xl border border-neutral-200 bg-black shadow-xl dark:border-neutral-800 lg:order-2">
+          <div className="order-1 overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-950 shadow-xl dark:border-neutral-800 sm:rounded-3xl lg:order-2 lg:col-span-6">
             <img
               src={aboutImages.beat2Ops || '/images/about-organisers-ops.jpg'}
               alt="Tournament operations managers reviewing live brackets"
-              className="aspect-[16/10] w-full object-cover" loading="lazy" decoding="async"
+              loading="lazy"
+              decoding="async"
+              className="aspect-[16/10] w-full object-cover"
             />
           </div>
         </section>
 
-        {/* Beat 3: Image Left / Text Right — Pan-India Footprint & Competitive Titles */}
-        <section className="grid items-center gap-12 lg:grid-cols-2">
-          <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-black shadow-xl dark:border-neutral-800">
+        {/* Beat 3: Image Left / Text Right — Nationwide Footprint */}
+        <section id="footprint" className="grid items-center gap-6 lg:grid-cols-12 lg:gap-12">
+          <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-950 shadow-xl dark:border-neutral-800 sm:rounded-3xl lg:col-span-6">
             <img
               src={aboutImages.beat3Arena || '/images/hero-banner.jpg'}
               alt="GodLike Warriors Pan-India Esports Arena"
-              className="aspect-[16/10] w-full object-cover" loading="lazy" decoding="async"
+              loading="lazy"
+              decoding="async"
+              className="aspect-[16/10] w-full object-cover"
             />
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-3 sm:space-y-4 lg:col-span-6">
             <span className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-[#e0b86b]">
               Nationwide Footprint
             </span>
-            <h2 className="font-display text-3xl font-black uppercase leading-tight tracking-tight text-neutral-950 dark:text-white sm:text-4xl">
-              From Metros To Emerging Gaming Hubs
+            <h2 className="font-display text-2xl font-black uppercase leading-tight tracking-tight text-neutral-950 dark:text-white sm:text-4xl">
+              Tier-1 Metros To Emerging Hubs
             </h2>
             <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-200">
-              While Indian esports often concentrates around Tier-1 cities, GodLike Warriors actively
-              builds infrastructure across both major metros—<strong>Delhi, Mumbai, and Bengaluru</strong>
-              —and fast-growing regional hubs including <strong>Patna, Guwahati, and Bhubaneswar</strong>.
+              Operating across major metros—<strong>Delhi, Mumbai, Bengaluru, Hyderabad, Chennai,
+              Kolkata, and Pune</strong>—and fast-growing regional hubs including{' '}
+              <strong>Patna, Guwahati, and Bhubaneswar</strong>.
             </p>
             <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-200">
-              Competitions span India&apos;s premier mobile and PC titles—including{' '}
-              <strong>BGMI</strong>, <strong>VALORANT</strong>, <strong>Counter-Strike 2</strong>,{' '}
-              <strong>Call of Duty: Mobile</strong>, and <strong>Free Fire</strong>—with dedicated
+              Competitions span <strong>BGMI</strong>, <strong>VALORANT</strong>,{' '}
+              <strong>Counter-Strike 2</strong>, <strong>EAFC</strong>,{' '}
+              <strong>Trackmania</strong>, and <strong>Free Fire India</strong>—with dedicated
               rulesets, role structures, and verified stat tracking per game.
             </p>
           </div>
         </section>
 
-        {/* Beat 4: Text Left / Image Right — Perks, Bootcamps & Talent Discovery */}
-        <section className="grid items-center gap-12 lg:grid-cols-2">
-          <div className="order-2 space-y-4 lg:order-1">
+        {/* Beat 4: Text Left / Image Right — Community & Talent Pathway */}
+        <section className="grid items-center gap-6 lg:grid-cols-12 lg:gap-12">
+          <div className="order-2 space-y-3 sm:space-y-4 lg:order-1 lg:col-span-6">
             <span className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-[#e0b86b]">
               Community &amp; Talent Pathway
             </span>
-            <h2 className="font-display text-3xl font-black uppercase leading-tight tracking-tight text-neutral-950 dark:text-white sm:text-4xl">
+            <h2 className="font-display text-2xl font-black uppercase leading-tight tracking-tight text-neutral-950 dark:text-white sm:text-4xl">
               Mentorship, Merch &amp; Bootcamp Access
             </h2>
             <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-200">
-              GodLike Warriors serves as a direct bridge between everyday gamers, local tournament
-              organisers, and professional esports management. Standout campus managers, city
-              foremen, and rising players receive spotlight features across official GodLike
-              channels and broadcasts.
+              GodLike Warriors bridges everyday gamers, local tournament organisers, and
+              professional esports management—spotlighting standout campus managers, city
+              foremen, and rising players across official GodLike broadcasts.
             </p>
             <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-200">
               Top performers unlock early access to official GodLike merchandise drops,
               incentivized operational roles, direct sessions with pro athletes and creators, and
-              invitations to experience the 25,000+ sq. ft. GodLike Esports bootcamp in Mumbai.
+              invitations to the 25,000+ sq. ft. GodLike Esports bootcamp in Mumbai.
             </p>
           </div>
 
-          <div className="order-1 overflow-hidden rounded-2xl border border-neutral-200 bg-black shadow-xl dark:border-neutral-800 lg:order-2">
+          <div className="order-1 overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-950 shadow-xl dark:border-neutral-800 sm:rounded-3xl lg:order-2 lg:col-span-6">
             <img
               src={aboutImages.beat4Perks || '/images/about-stage-team.jpg'}
               alt="GodLike Warriors National Championship Stage"
-              className="aspect-[16/10] w-full object-cover" loading="lazy" decoding="async"
+              loading="lazy"
+              decoding="async"
+              className="aspect-[16/10] w-full object-cover"
             />
           </div>
         </section>
 
-        {/* Redesigned Core Team & Operations Gallery */}
-        <section className="space-y-8 border-t border-neutral-200 pt-16 dark:border-neutral-800">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        {/* Core Team: Featured Lead + 4-Column Roster */}
+        <section id="team" className="space-y-8 border-t border-neutral-200 pt-16 dark:border-neutral-800">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div className="space-y-1">
-              <span className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-[#e0b86b]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-[#e0b86b]">
+                <Users className="h-3.5 w-3.5" />
                 Core Members
               </span>
               <h2 className="font-display text-3xl font-black uppercase tracking-tight text-neutral-950 dark:text-white sm:text-4xl">
@@ -286,21 +334,50 @@ export default async function AboutPage() {
             </p>
           </div>
 
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {CORE_TEAM.map((member) => (
+          {/* Featured Lead Card */}
+          <div className="grid items-center overflow-hidden rounded-3xl border border-[#c6a15b]/35 bg-white shadow-lg dark:bg-black md:grid-cols-12">
+            <div className="relative aspect-[4/3] w-full overflow-hidden bg-neutral-950 md:col-span-5 md:aspect-auto md:h-full md:min-h-[280px]">
+              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(198,161,91,0.26),transparent_68%)]" />
+              <img
+                src={aboutImages[leadMember.key] || leadMember.image}
+                alt={leadMember.name}
+                loading="lazy"
+                decoding="async"
+                className="relative z-10 h-full w-full object-cover object-top"
+              />
+            </div>
+            <div className="space-y-3 p-7 md:col-span-7 md:p-10">
+              <span className="inline-block rounded-md bg-[#c6a15b]/15 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-amber-700 dark:text-[#f3d383]">
+                {leadMember.role}
+              </span>
+              <h3 className="font-display text-3xl font-black uppercase tracking-tight text-neutral-950 dark:text-white sm:text-4xl">
+                {leadMember.name}
+              </h3>
+              <p className="max-w-xl text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
+                {leadMember.bio}
+              </p>
+            </div>
+          </div>
+
+          {/* Remaining 4 Core Members */}
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {restTeam.map((member) => (
               <div
                 key={member.name}
-                className="group overflow-hidden rounded-2xl border border-neutral-200 bg-white transition-all hover:border-[#c6a15b]/70 hover:shadow-xl dark:border-neutral-800 dark:bg-black"
+                className="group overflow-hidden rounded-2xl border border-neutral-200 bg-white transition-all hover:-translate-y-0.5 hover:border-[#c6a15b]/70 hover:shadow-xl dark:border-neutral-800 dark:bg-black"
               >
-                <div className="relative aspect-[4/3] w-full overflow-hidden bg-black">
+                <div className="relative aspect-[4/4] w-full overflow-hidden bg-neutral-950">
+                  <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(198,161,91,0.22),transparent_68%)]" />
                   <img
                     src={aboutImages[member.key] || member.image}
                     alt={member.name}
-                    className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105" loading="lazy" decoding="async"
+                    loading="lazy"
+                    decoding="async"
+                    className="relative z-10 h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black via-black/20 to-transparent" />
-                  <div className="absolute inset-x-5 bottom-4">
-                    <div className="text-[11px] font-bold uppercase tracking-widest text-[#f3d383]">
+                  <div className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-t from-black via-black/25 to-transparent" />
+                  <div className="absolute inset-x-4 bottom-3 z-30">
+                    <div className="text-[10px] font-bold uppercase tracking-widest text-[#f3d383]">
                       {member.role}
                     </div>
                     <h3 className="font-display text-2xl font-black uppercase tracking-tight text-white">
@@ -308,7 +385,7 @@ export default async function AboutPage() {
                     </h3>
                   </div>
                 </div>
-                <div className="p-5">
+                <div className="p-4">
                   <p className="text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">
                     {member.bio}
                   </p>
@@ -318,77 +395,103 @@ export default async function AboutPage() {
           </div>
         </section>
 
-        {/* Circuit Progression & Safeguards */}
-        <section className="grid gap-12 border-t border-neutral-200 pt-16 dark:border-neutral-800 lg:grid-cols-2">
-          {/* Four-Stage Competition */}
-          <div className="space-y-6">
+        {/* Four-Stage Circuit Progression */}
+        <section id="pathway" className="space-y-8 border-t border-neutral-200 pt-16 dark:border-neutral-800">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div className="space-y-1">
-              <span className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-[#e0b86b]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-[#e0b86b]">
+                <Compass className="h-3.5 w-3.5" />
                 Competition Pathway
               </span>
-              <h2 className="font-display text-3xl font-black uppercase tracking-tight text-neutral-950 dark:text-white">
+              <h2 className="font-display text-3xl font-black uppercase tracking-tight text-neutral-950 dark:text-white sm:text-4xl">
                 Four-Stage Circuit
               </h2>
             </div>
-
-            <div className="divide-y divide-neutral-200 border-y border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
-              {STAGES.map((stage) => (
-                <div key={stage.num} className="flex items-center justify-between gap-4 py-4">
-                  <div className="flex items-center gap-4">
-                    <span className="font-display text-2xl font-black italic text-[#c6a15b]">
-                      {stage.num}
-                    </span>
-                    <div>
-                      <div className="text-sm font-bold text-neutral-950 dark:text-white">
-                        {stage.name}
-                      </div>
-                      <div className="text-xs text-neutral-600 dark:text-neutral-300">
-                        {stage.note}
-                      </div>
-                    </div>
-                  </div>
-                  <span className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                    {stage.owner}
-                  </span>
-                </div>
-              ))}
-            </div>
+            <p className="max-w-md text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">
+              Every verified squad climbs the same structured ladder from local campus qualifiers to
+              the national championship stage.
+            </p>
           </div>
 
-          {/* Fair Play, Calendar & Security */}
-          <div className="space-y-6">
-            <div className="space-y-1">
-              <span className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-[#e0b86b]">
-                Platform Standards
-              </span>
-              <h2 className="font-display text-3xl font-black uppercase tracking-tight text-neutral-950 dark:text-white">
-                Fair Play, Sponsors &amp; Privacy
-              </h2>
-            </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {STAGES.map((stage) => (
+              <div
+                key={stage.num}
+                className="flex flex-col justify-between gap-4 rounded-2xl border border-neutral-200 bg-white p-5 transition hover:border-[#c6a15b]/70 dark:border-neutral-800 dark:bg-black"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display text-4xl font-black italic text-[#c6a15b]">
+                      {stage.num}
+                    </span>
+                    <span className="rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-neutral-600 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-300">
+                      {stage.owner}
+                    </span>
+                  </div>
+                  <h3 className="font-display text-xl font-black uppercase tracking-tight text-neutral-950 dark:text-white">
+                    {stage.name}
+                  </h3>
+                  <p className="text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">
+                    {stage.note}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
 
-            <div className="divide-y divide-neutral-200 border-y border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
-              {GUARDRAILS.map((item) => (
-                <div key={item.num} className="grid gap-2 py-4 sm:grid-cols-[44px_1fr]">
-                  <span className="font-display text-2xl font-black italic text-[#c6a15b]">
-                    {item.num}
-                  </span>
-                  <div className="space-y-1">
-                    <h3 className="text-sm font-bold text-neutral-950 dark:text-white">
+        {/* Platform Standards */}
+        <section id="guardrails" className="space-y-8 border-t border-neutral-200 pt-16 dark:border-neutral-800">
+          <div className="space-y-1">
+            <span className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-[#e0b86b]">
+              Platform Standards
+            </span>
+            <h2 className="font-display text-3xl font-black uppercase tracking-tight text-neutral-950 dark:text-white sm:text-4xl">
+              Fair Play, Sponsors &amp; Privacy
+            </h2>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-3">
+            {GUARDRAILS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.num}
+                  className="flex flex-col justify-between gap-5 rounded-2xl border border-neutral-200 bg-white p-6 transition hover:border-[#c6a15b]/70 dark:border-neutral-800 dark:bg-black"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#c6a15b]/15 text-[#c6a15b]">
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <span className="font-display text-2xl font-black italic text-neutral-300 dark:text-neutral-700">
+                        {item.num}
+                      </span>
+                    </div>
+                    <h3 className="font-display text-xl font-black uppercase tracking-tight text-neutral-950 dark:text-white">
                       {item.title}
                     </h3>
                     <p className="text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">
                       {item.text}
                     </p>
                   </div>
+
+                  <Link
+                    href={item.href}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-700 hover:underline dark:text-[#f3d383]"
+                  >
+                    <span>{item.cta}</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
                 </div>
-              ))}
-            </div>
+              );
+            })}
           </div>
         </section>
 
-        {/* FAQs + CTA */}
-        {faqs.length > 0 ? (
-          <section className="grid gap-10 border-t border-neutral-200 pt-16 dark:border-neutral-800 lg:grid-cols-[1fr_1.4fr]">
+        {/* FAQs */}
+        {faqs.length > 0 && (
+          <section id="faq" className="grid gap-10 border-t border-neutral-200 pt-16 dark:border-neutral-800 lg:grid-cols-[1fr_1.4fr]">
             <div className="space-y-4">
               <span className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-[#e0b86b]">
                 FAQ
@@ -400,35 +503,55 @@ export default async function AboutPage() {
                 Everything campus leaders, players, and partners ask before joining the season.
               </p>
               <Link
-                href="/tournaments"
-                className="gold-gradient inline-flex items-center gap-2 rounded-full px-6 py-3 text-xs font-bold uppercase tracking-widest text-white shadow transition"
+                href="/faq"
+                className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-700 hover:underline dark:text-[#f3d383]"
               >
-                Explore Tournaments
-                <ArrowRight className="h-4 w-4" />
+                View All FAQs
+                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
             <FaqAccordion items={faqs} />
           </section>
-        ) : (
-          <section className="flex flex-col items-start justify-between gap-4 border-t border-neutral-200 pt-12 dark:border-neutral-800 sm:flex-row sm:items-center">
-            <div className="space-y-1">
-              <h2 className="font-display text-3xl font-black uppercase tracking-tight text-neutral-950 dark:text-white">
+        )}
+
+        {/* Closing CTA Banner */}
+        <section className="relative overflow-hidden rounded-3xl border border-neutral-800 bg-black px-8 py-10 text-white shadow-2xl">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(198,161,91,0.18),transparent_60%)]"
+          />
+          <div className="relative z-10 flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-widest text-[#f3d383]">
+                Season Circuit
+              </div>
+              <h2 className="font-display text-3xl font-black uppercase tracking-tight sm:text-4xl">
                 Ready To Compete?
               </h2>
-              <p className="text-sm text-neutral-600 dark:text-neutral-300">
-                Browse active qualifiers and upcoming championship brackets across India.
+              <p className="max-w-xl text-xs leading-relaxed text-neutral-300 sm:text-sm">
+                Browse active qualifiers and championship brackets across India, or apply to
+                sponsor an upcoming event.
               </p>
             </div>
-            <Link
-              href="/tournaments"
-              className="gold-gradient inline-flex items-center gap-2 rounded-full px-6 py-3 text-xs font-bold uppercase tracking-widest text-white shadow transition"
-            >
-              Explore Tournaments
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </section>
-        )}
+
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href="/tournaments"
+                className="gold-gradient inline-flex items-center gap-2 rounded-xl px-6 py-3 text-xs font-bold uppercase tracking-widest text-black shadow transition"
+              >
+                Explore Tournaments
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/sponsors"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-5 py-3 text-xs font-bold uppercase tracking-widest text-white transition hover:border-[#c6a15b] hover:text-[#f3d383]"
+              >
+                Partner / Sponsor
+              </Link>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   );

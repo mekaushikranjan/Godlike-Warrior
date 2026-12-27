@@ -104,18 +104,40 @@ export async function apiFetch<T = any>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-    cache: 'no-store',
-  });
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new ApiError(formatApiError(data, res.status), res.status, data.code);
+  const method = (options.method || 'GET').toUpperCase();
+  if (['POST', 'PUT', 'PATCH'].includes(method) && !headers.has('Idempotency-Key') && typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    headers.set('Idempotency-Key', crypto.randomUUID());
   }
 
-  return res.json() as Promise<T>;
+  const maxAttempts = method === 'GET' ? 2 : 1;
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetch(`${API_BASE}${path}`, {
+        ...options,
+        headers,
+        cache: 'no-store',
+      });
+
+      if (!res.ok) {
+        if (method === 'GET' && attempt < maxAttempts && [502, 503, 504].includes(res.status)) {
+          await new Promise((r) => setTimeout(r, 350 * attempt));
+          continue;
+        }
+        const data = await res.json().catch(() => ({}));
+        throw new ApiError(formatApiError(data, res.status), res.status, data.code);
+      }
+
+      return (await res.json()) as T;
+    } catch (err) {
+      lastError = err;
+      if (err instanceof ApiError || attempt >= maxAttempts) {
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, 350 * attempt));
+    }
+  }
+  throw lastError;
 }
 
 export async function downloadBlob(path: string, filename: string, body?: any) {

@@ -6,6 +6,10 @@ export function setSocketServer(io: Server) {
   ioInstance = io;
 }
 
+export function getSocketServer(): Server | null {
+  return ioInstance;
+}
+
 export function emitBracketUpdate(tournamentId: string, payload: unknown) {
   if (!ioInstance) return;
   ioInstance.to(`tournament:${tournamentId}`).emit('bracket:update', {

@@ -3,13 +3,13 @@ import { notFound } from 'next/navigation';
 import { API_BASE } from '@/lib/api';
 import { GameDetailView } from '@/components/game-detail-view';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 30;
 
 async function getGameDetail(slug: string) {
   try {
     if (!API_BASE) return null;
     const res = await fetch(`${API_BASE}/public/games/${encodeURIComponent(slug)}`, {
-      cache: 'no-store',
+      next: { revalidate: 30 },
     });
     if (!res.ok) return null;
     return res.json();

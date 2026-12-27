@@ -7,6 +7,7 @@ import {
   Gamepad2,
   GitBranch,
   Image as ImageIcon,
+  Layers,
   Lock,
   Plus,
   PlusCircle,
@@ -28,6 +29,7 @@ async function uploadMediaToR2(file: File, folder: 'games' | 'tournaments'): Pro
 }
 import { formatDateRange, formatEnumLabel } from '@/lib/format';
 import { Badge, Button, Card, Input, Select, Textarea, statusTone } from '@/components/ui/primitives';
+import { TournamentStagesPanel } from './tournament-stages-panel';
 
 const LABEL_CLASS =
   'mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400';
@@ -46,13 +48,16 @@ export function TournamentsTab({
   onNotify: (msg: string | null, err?: string | null) => void;
 }) {
   const [showCreateTournament, setShowCreateTournament] = useState(false);
+  const [openStagesTournamentId, setOpenStagesTournamentId] = useState<string | null>(null);
   const [levelFilter, setLevelFilter] = useState('ALL');
+  const [builderStep, setBuilderStep] = useState(1);
   const [createForm, setCreateForm] = useState({
     name: '',
     gameId: games[0]?.id || '',
     seasonId: seasons[0]?.id || '',
     level: 'CAMPUS',
     type: 'PIPELINE',
+    matchMode: 'HEAD_TO_HEAD',
     format: 'SINGLE_ELIMINATION',
     venueOrOnline: 'ONLINE',
     city: '',
@@ -63,8 +68,25 @@ export function TournamentsTab({
     endDate: '',
     bannerUrl: '',
     sponsorOpen: true,
+    numGroups: 4,
+    allocationMethod: 'SNAKE',
+    doubleRoundRobin: false,
+    qualifyPerGroup: 2,
+    winPoints: 3,
+    drawPoints: 1,
+    lossPoints: 0,
+    tieBreakers: ['POINTS', 'HEAD_TO_HEAD', 'SCORE_DIFF', 'SCORE_FOR'],
   });
   const [uploadingPoster, setUploadingPoster] = useState(false);
+
+  const selectedGame = games.find((g) => g.id === (createForm.gameId || games[0]?.id)) || games[0];
+  const supportedFormats: string[] = Array.isArray(selectedGame?.formats) && selectedGame.formats.length > 0
+    ? selectedGame.formats
+    : ['SINGLE_ELIMINATION', 'DOUBLE_ELIMINATION', 'GROUP_STAGE_FINALS', 'ROUND_ROBIN'];
+  const supportedMatchModes: string[] = Array.isArray(selectedGame?.matchModes) && selectedGame.matchModes.length > 0
+    ? selectedGame.matchModes
+    : ['HEAD_TO_HEAD'];
+  const usesGroupStage = createForm.format === 'GROUP_STAGE_FINALS' || createForm.format === 'ROUND_ROBIN';
 
   const [scoreInputs, setScoreInputs] = useState<
     Record<string, { a: string; b: string; winnerId: string; lock: boolean }>
@@ -77,13 +99,34 @@ export function TournamentsTab({
       await apiFetch('/tournaments', {
         method: 'POST',
         body: JSON.stringify({
-          ...createForm,
+          name: createForm.name,
           gameId: createForm.gameId || games[0]?.id,
           seasonId: createForm.seasonId || null,
+          level: createForm.level,
+          type: createForm.type,
+          format: createForm.format,
+          matchMode: createForm.matchMode,
+          venueOrOnline: createForm.venueOrOnline,
+          city: createForm.city,
+          state: createForm.state,
           maxSlots: Number(createForm.maxSlots),
           capPerCollege: Number(createForm.capPerCollege),
           startDate: new Date(createForm.startDate).toISOString(),
           endDate: new Date(createForm.endDate).toISOString(),
+          bannerUrl: createForm.bannerUrl,
+          sponsorOpen: createForm.sponsorOpen,
+          groupConfig: usesGroupStage
+            ? {
+                numGroups: Number(createForm.numGroups),
+                allocationMethod: createForm.allocationMethod,
+                doubleRoundRobin: Boolean(createForm.doubleRoundRobin),
+                qualifyPerGroup: Number(createForm.qualifyPerGroup),
+                winPoints: Number(createForm.winPoints),
+                drawPoints: Number(createForm.drawPoints),
+                lossPoints: Number(createForm.lossPoints),
+                tieBreakers: createForm.tieBreakers,
+              }
+            : undefined,
         }),
       });
       setCreateForm({
@@ -263,163 +306,306 @@ export function TournamentsTab({
       {/* Collapsible Create Tournament */}
       {showCreateTournament && (
         <Card className="space-y-4 border-[#c6a15b]/40 p-6">
-          <div className="flex items-center gap-2">
-            <PlusCircle className="h-5 w-5 text-[#c6a15b]" />
-            <h2 className="font-display text-2xl font-black uppercase">Create Tournament</h2>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <PlusCircle className="h-5 w-5 text-[#c6a15b]" />
+              <h2 className="font-display text-2xl font-black uppercase">Create Tournament</h2>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { id: 1, label: '1. Game & Mode' },
+                { id: 2, label: '2. Format & Groups' },
+                { id: 3, label: '3. Schedule & Publish' },
+              ].map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setBuilderStep(s.id)}
+                  className={`rounded-lg px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition ${
+                    builderStep === s.id
+                      ? 'gold-gradient text-black'
+                      : 'border border-neutral-300 text-neutral-600 dark:border-neutral-700 dark:text-neutral-300'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
           </div>
 
+          {selectedGame && (
+            <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-2.5 text-xs dark:border-neutral-800 dark:bg-neutral-950">
+              <span className="font-bold text-[#c6a15b]">{selectedGame.name}:</span>
+              <span>{selectedGame.teamSize} Starter{selectedGame.teamSize === 1 ? '' : 's'}</span>
+              <span>• Max {selectedGame.substitutesCount} Sub{selectedGame.substitutesCount === 1 ? '' : 's'}</span>
+              <span>• Default: {formatEnumLabel(selectedGame.defaultFormat || 'SINGLE_ELIMINATION')}</span>
+            </div>
+          )}
+
         <form onSubmit={createTournament} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="lg:col-span-2">
-            <label className={LABEL_CLASS}>Tournament Title *</label>
-            <Input
-              required
-              placeholder="e.g. Mumbai City Valorant Championship"
-              value={createForm.name}
-              onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className={LABEL_CLASS}>Game *</label>
-            <Select
-              value={createForm.gameId || games[0]?.id || ''}
-              onChange={(e) => setCreateForm({ ...createForm, gameId: e.target.value })}
-            >
-              {games.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div>
-            <label className={LABEL_CLASS}>Season (Optional)</label>
-            <Select
-              value={createForm.seasonId}
-              onChange={(e) => setCreateForm({ ...createForm, seasonId: e.target.value })}
-            >
-              <option value="">Standalone / Unassigned</option>
-              {seasons.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <div>
-            <label className={LABEL_CLASS}>Level *</label>
-            <Select
-              value={createForm.level}
-              onChange={(e) => setCreateForm({ ...createForm, level: e.target.value })}
-            >
-              <option value="CAMPUS">Campus</option>
-              <option value="COLLEGE">College Cluster</option>
-              <option value="CITY">City</option>
-              <option value="STATE">State</option>
-              <option value="NATIONAL">National</option>
-            </Select>
-          </div>
-          <div>
-            <label className={LABEL_CLASS}>Format *</label>
-            <Select
-              value={createForm.format}
-              onChange={(e) => setCreateForm({ ...createForm, format: e.target.value })}
-            >
-              <option value="SINGLE_ELIMINATION">Single Elimination</option>
-              <option value="DOUBLE_ELIMINATION">Double Elimination</option>
-              <option value="SWISS_TO_PLAYOFFS">Swiss + Playoffs</option>
-              <option value="LOBBY_POINTS">Lobby Points</option>
-              <option value="GROUP_STAGE_FINALS">Group Stage + Finals</option>
-            </Select>
-          </div>
-          <div>
-            <label className={LABEL_CLASS}>Start Date &amp; Time *</label>
-            <Input
-              required
-              type="datetime-local"
-              value={createForm.startDate}
-              onChange={(e) => setCreateForm({ ...createForm, startDate: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className={LABEL_CLASS}>End Date &amp; Time *</label>
-            <Input
-              required
-              type="datetime-local"
-              value={createForm.endDate}
-              onChange={(e) => setCreateForm({ ...createForm, endDate: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className={LABEL_CLASS}>Venue / Online</label>
-            <Input
-              placeholder="ONLINE or Arena name"
-              value={createForm.venueOrOnline}
-              onChange={(e) => setCreateForm({ ...createForm, venueOrOnline: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className={LABEL_CLASS}>City / State</label>
-            <div className="grid grid-cols-2 gap-2">
-              <Input
-                placeholder="City"
-                value={createForm.city}
-                onChange={(e) => setCreateForm({ ...createForm, city: e.target.value })}
-              />
-              <Input
-                placeholder="State"
-                value={createForm.state}
-                onChange={(e) => setCreateForm({ ...createForm, state: e.target.value })}
-              />
-            </div>
-          </div>
-          <div>
-            <label className={LABEL_CLASS}>Max Slots / Per College</label>
-            <div className="grid grid-cols-2 gap-2">
-              <Input
-                type="number"
-                min={2}
-                value={createForm.maxSlots}
-                onChange={(e) =>
-                  setCreateForm({ ...createForm, maxSlots: Number(e.target.value) })
-                }
-              />
-              <Input
-                type="number"
-                min={1}
-                value={createForm.capPerCollege}
-                onChange={(e) =>
-                  setCreateForm({ ...createForm, capPerCollege: Number(e.target.value) })
-                }
-              />
-            </div>
-          </div>
-          <div className="lg:col-span-3">
-            <label className={LABEL_CLASS}>Tournament Poster (Optional — Uploaded to R2)</label>
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="inline-flex h-10 items-center gap-2 rounded-lg border border-dashed border-neutral-300 px-4 text-xs font-semibold text-neutral-700 transition hover:border-[#c6a15b] dark:border-neutral-700 dark:text-neutral-200 cursor-pointer">
-                <Upload className="h-3.5 w-3.5 text-[#c6a15b]" />
-                <span>{uploadingPoster ? 'Uploading to R2...' : 'Choose Poster Image'}</span>
-                <input
-                  type="file"
-                  accept=".jpg,.jpeg,.png,.webp"
-                  onChange={(e) => handleNewPosterUpload(e.target.files?.[0])}
-                  className="hidden"
+          {builderStep === 1 && (
+            <>
+              <div className="lg:col-span-2">
+                <label className={LABEL_CLASS}>Tournament Title *</label>
+                <Input
+                  required
+                  placeholder="e.g. Mumbai City Valorant Championship"
+                  value={createForm.name}
+                  onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
                 />
-              </label>
-              {createForm.bannerUrl && (
-                <img
-                  src={createForm.bannerUrl}
-                  alt="Poster preview"
-                  className="h-10 w-20 rounded-lg border border-neutral-200 object-cover dark:border-neutral-800" loading="lazy" decoding="async"
-                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Game *</label>
+                <Select
+                  value={createForm.gameId || games[0]?.id || ''}
+                  onChange={(e) => {
+                    const g = games.find((item) => item.id === e.target.value);
+                    setCreateForm({
+                      ...createForm,
+                      gameId: e.target.value,
+                      format: g?.defaultFormat || createForm.format,
+                      matchMode: (Array.isArray(g?.matchModes) && g.matchModes[0]) || 'HEAD_TO_HEAD',
+                    });
+                  }}
+                >
+                  {games.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name} ({g.teamSize}v{g.teamSize})
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Match Mode *</label>
+                <Select
+                  value={createForm.matchMode}
+                  onChange={(e) => setCreateForm({ ...createForm, matchMode: e.target.value })}
+                >
+                  {supportedMatchModes.map((m) => (
+                    <option key={m} value={m}>
+                      {formatEnumLabel(m)}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Season (Optional)</label>
+                <Select
+                  value={createForm.seasonId}
+                  onChange={(e) => setCreateForm({ ...createForm, seasonId: e.target.value })}
+                >
+                  <option value="">Standalone / Unassigned</option>
+                  {seasons.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Level *</label>
+                <Select
+                  value={createForm.level}
+                  onChange={(e) => setCreateForm({ ...createForm, level: e.target.value })}
+                >
+                  <option value="CAMPUS">Campus</option>
+                  <option value="COLLEGE">College Cluster</option>
+                  <option value="CITY">City</option>
+                  <option value="STATE">State</option>
+                  <option value="NATIONAL">National</option>
+                </Select>
+              </div>
+              <div className="flex items-end lg:col-span-2">
+                <Button type="button" onClick={() => setBuilderStep(2)} className="gold-gradient font-bold text-black">
+                  Next: Format &amp; Groups →
+                </Button>
+              </div>
+            </>
+          )}
+
+          {builderStep === 2 && (
+            <>
+              <div>
+                <label className={LABEL_CLASS}>Format *</label>
+                <Select
+                  value={createForm.format}
+                  onChange={(e) => setCreateForm({ ...createForm, format: e.target.value })}
+                >
+                  {supportedFormats.map((f) => (
+                    <option key={f} value={f}>
+                      {formatEnumLabel(f)}
+                    </option>
+                  ))}
+                  {!supportedFormats.includes('ROUND_ROBIN') && <option value="ROUND_ROBIN">Round Robin</option>}
+                  {!supportedFormats.includes('GROUP_STAGE_FINALS') && <option value="GROUP_STAGE_FINALS">Group Stage + Knockout</option>}
+                </Select>
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Max Slots / Per College</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <Input
+                    type="number"
+                    min={2}
+                    value={createForm.maxSlots}
+                    onChange={(e) => setCreateForm({ ...createForm, maxSlots: Number(e.target.value) })}
+                  />
+                  <Input
+                    type="number"
+                    min={1}
+                    value={createForm.capPerCollege}
+                    onChange={(e) => setCreateForm({ ...createForm, capPerCollege: Number(e.target.value) })}
+                  />
+                </div>
+              </div>
+              {usesGroupStage && (
+                <>
+                  <div>
+                    <label className={LABEL_CLASS}>Groups / Qualify Per Group</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Input
+                        type="number"
+                        min={1}
+                        value={createForm.numGroups}
+                        onChange={(e) => setCreateForm({ ...createForm, numGroups: Number(e.target.value) })}
+                      />
+                      <Input
+                        type="number"
+                        min={1}
+                        value={createForm.qualifyPerGroup}
+                        onChange={(e) => setCreateForm({ ...createForm, qualifyPerGroup: Number(e.target.value) })}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className={LABEL_CLASS}>Group Allocation</label>
+                    <Select
+                      value={createForm.allocationMethod}
+                      onChange={(e) => setCreateForm({ ...createForm, allocationMethod: e.target.value })}
+                    >
+                      <option value="SNAKE">Snake Seeding</option>
+                      <option value="SEEDED">Seeded Allocation</option>
+                      <option value="RANDOM">Random Draw</option>
+                      <option value="MANUAL">Manual Allocation</option>
+                    </Select>
+                  </div>
+                  <div>
+                    <label className={LABEL_CLASS}>Points (Win / Draw / Loss)</label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <Input
+                        type="number"
+                        value={createForm.winPoints}
+                        onChange={(e) => setCreateForm({ ...createForm, winPoints: Number(e.target.value) })}
+                      />
+                      <Input
+                        type="number"
+                        value={createForm.drawPoints}
+                        onChange={(e) => setCreateForm({ ...createForm, drawPoints: Number(e.target.value) })}
+                      />
+                      <Input
+                        type="number"
+                        value={createForm.lossPoints}
+                        onChange={(e) => setCreateForm({ ...createForm, lossPoints: Number(e.target.value) })}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-end">
+                    <label className="flex items-center gap-2 text-xs font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={createForm.doubleRoundRobin}
+                        onChange={(e) => setCreateForm({ ...createForm, doubleRoundRobin: e.target.checked })}
+                      />
+                      Double Round Robin
+                    </label>
+                  </div>
+                </>
               )}
-            </div>
-          </div>
-          <div className="flex items-end">
-            <Button type="submit" className="w-full gold-gradient font-bold text-black">
-              Launch Tournament
-            </Button>
-          </div>
+              <div className="flex items-end gap-2 lg:col-span-2">
+                <Button type="button" variant="outline" onClick={() => setBuilderStep(1)}>
+                  ← Back
+                </Button>
+                <Button type="button" onClick={() => setBuilderStep(3)} className="gold-gradient font-bold text-black">
+                  Next: Schedule &amp; Publish →
+                </Button>
+              </div>
+            </>
+          )}
+
+          {builderStep === 3 && (
+            <>
+              <div>
+                <label className={LABEL_CLASS}>Start Date &amp; Time *</label>
+                <Input
+                  required
+                  type="datetime-local"
+                  value={createForm.startDate}
+                  onChange={(e) => setCreateForm({ ...createForm, startDate: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>End Date &amp; Time *</label>
+                <Input
+                  required
+                  type="datetime-local"
+                  value={createForm.endDate}
+                  onChange={(e) => setCreateForm({ ...createForm, endDate: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Venue / Online</label>
+                <Input
+                  placeholder="ONLINE or Arena name"
+                  value={createForm.venueOrOnline}
+                  onChange={(e) => setCreateForm({ ...createForm, venueOrOnline: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>City / State</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <Input
+                    placeholder="City"
+                    value={createForm.city}
+                    onChange={(e) => setCreateForm({ ...createForm, city: e.target.value })}
+                  />
+                  <Input
+                    placeholder="State"
+                    value={createForm.state}
+                    onChange={(e) => setCreateForm({ ...createForm, state: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="lg:col-span-3">
+                <label className={LABEL_CLASS}>Tournament Poster (Optional — Uploaded to R2)</label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex h-10 items-center gap-2 rounded-lg border border-dashed border-neutral-300 px-4 text-xs font-semibold text-neutral-700 transition hover:border-[#c6a15b] dark:border-neutral-700 dark:text-neutral-200 cursor-pointer">
+                    <Upload className="h-3.5 w-3.5 text-[#c6a15b]" />
+                    <span>{uploadingPoster ? 'Uploading to R2...' : 'Choose Poster Image'}</span>
+                    <input
+                      type="file"
+                      accept=".jpg,.jpeg,.png,.webp"
+                      onChange={(e) => handleNewPosterUpload(e.target.files?.[0])}
+                      className="hidden"
+                    />
+                  </label>
+                  {createForm.bannerUrl && (
+                    <img
+                      src={createForm.bannerUrl}
+                      alt="Poster preview"
+                      className="h-10 w-20 rounded-lg border border-neutral-200 object-cover dark:border-neutral-800" loading="lazy" decoding="async"
+                    />
+                  )}
+                </div>
+              </div>
+              <div className="flex items-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setBuilderStep(2)}>
+                  ← Back
+                </Button>
+                <Button type="submit" className="w-full gold-gradient font-bold text-black">
+                  Launch Tournament
+                </Button>
+              </div>
+            </>
+          )}
         </form>
       </Card>
       )}
@@ -479,6 +665,16 @@ export function TournamentsTab({
                     className="hidden"
                   />
                 </label>
+                <Button
+                  size="sm"
+                  variant={openStagesTournamentId === t.id ? 'primary' : 'outline'}
+                  onClick={() =>
+                    setOpenStagesTournamentId(openStagesTournamentId === t.id ? null : t.id)
+                  }
+                >
+                  <Layers className="h-3.5 w-3.5" />
+                  Manage Stages
+                </Button>
                 <Button size="sm" variant="outline" onClick={() => seedBracket(t.id)}>
                   <GitBranch className="h-3.5 w-3.5" />
                   Seed Round 1
@@ -490,6 +686,10 @@ export function TournamentsTab({
                 )}
               </div>
             </div>
+
+            {openStagesTournamentId === t.id && (
+              <TournamentStagesPanel tournamentId={t.id} onNotify={onNotify} />
+            )}
 
             {/* Entries */}
             {t.entries?.length > 0 && (
@@ -810,6 +1010,10 @@ export function GamesSeasonsTab({
     teamSize: 5,
     substitutesCount: 2,
     rolesText: 'Duelist, Controller, Initiator, Sentinel, In-game leader',
+    matchModes: ['HEAD_TO_HEAD'] as string[],
+    defaultFormat: 'SINGLE_ELIMINATION',
+    supportsGroupStage: true,
+    supportsKnockout: true,
   });
   const [uploadingGameLogo, setUploadingGameLogo] = useState(false);
   const [uploadingGameBanner, setUploadingGameBanner] = useState(false);
@@ -835,6 +1039,10 @@ export function GamesSeasonsTab({
           bannerUrl: gameForm.bannerUrl || null,
           teamSize: Number(gameForm.teamSize),
           substitutesCount: Number(gameForm.substitutesCount),
+          matchModes: gameForm.matchModes,
+          defaultFormat: gameForm.defaultFormat,
+          supportsGroupStage: gameForm.supportsGroupStage,
+          supportsKnockout: gameForm.supportsKnockout,
           inGameRoles: gameForm.rolesText
             .split(',')
             .map((s) => s.trim())
@@ -998,6 +1206,56 @@ export function GamesSeasonsTab({
                 value={gameForm.rolesText}
                 onChange={(e) => setGameForm({ ...gameForm, rolesText: e.target.value })}
               />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className={LABEL_CLASS}>Default Format</label>
+                <Select
+                  value={gameForm.defaultFormat}
+                  onChange={(e) => setGameForm({ ...gameForm, defaultFormat: e.target.value })}
+                >
+                  <option value="SINGLE_ELIMINATION">Single Elimination</option>
+                  <option value="DOUBLE_ELIMINATION">Double Elimination</option>
+                  <option value="GROUP_STAGE_FINALS">Group Stage + Knockout</option>
+                  <option value="ROUND_ROBIN">Round Robin</option>
+                  <option value="LOBBY_POINTS">Multi-Team Lobby Points</option>
+                </Select>
+              </div>
+              <div className="flex flex-col justify-end gap-1.5 text-xs font-semibold">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={gameForm.matchModes.includes('MULTI_TEAM')}
+                    onChange={(e) =>
+                      setGameForm({
+                        ...gameForm,
+                        matchModes: e.target.checked
+                          ? ['HEAD_TO_HEAD', 'MULTI_TEAM']
+                          : ['HEAD_TO_HEAD'],
+                      })
+                    }
+                  />
+                  Supports Multi-Team Lobbies
+                </label>
+                <div className="flex gap-4">
+                  <label className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={gameForm.supportsGroupStage}
+                      onChange={(e) => setGameForm({ ...gameForm, supportsGroupStage: e.target.checked })}
+                    />
+                    Groups
+                  </label>
+                  <label className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={gameForm.supportsKnockout}
+                      onChange={(e) => setGameForm({ ...gameForm, supportsKnockout: e.target.checked })}
+                    />
+                    Knockout
+                  </label>
+                </div>
+              </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>

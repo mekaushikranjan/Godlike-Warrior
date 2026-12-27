@@ -7,6 +7,7 @@ import {
   tournamentCreateSchema,
 } from '../shared';
 import { prisma } from '../lib/prisma';
+import { cacheDelPrefix } from '../lib/cache';
 import {
   assertCollegeOwnership,
   authenticate,
@@ -21,6 +22,22 @@ import {
   notifyCollegeAdmins,
   notifySubscribersOfTournament,
 } from '../services/notifications.service';
+import {
+  allocateTeamsToGroups,
+  buildGroupNames,
+  computeGroupStandings,
+  generateRoundRobinPairings,
+  GroupAllocationMethod,
+  orderQualifiersForKnockout,
+  ScoringRules,
+  TieBreakerRule,
+} from '../services/tournament-engine.service';
+import {
+  generateKnockoutBracketTx,
+  syncAfterMatchVerifiedTx,
+} from '../services/bracket-engine.service';
+import { recordOutboxEventTx } from '../events/outbox.service';
+import { triggerOutboxDrain } from '../events/event-processor';
 
 const router = Router();
 
@@ -33,6 +50,34 @@ router.get('/games', async (_req, res) => {
     orderBy: { name: 'asc' },
   });
   return res.json({ games });
+});
+
+router.get('/games/:id/config', async (req, res) => {
+  const game = await prisma.game.findUnique({
+    where: { id: req.params.id },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      shortCode: true,
+      logoUrl: true,
+      bannerUrl: true,
+      teamSize: true,
+      substitutesCount: true,
+      inGameRoles: true,
+      statFields: true,
+      mapsAndModes: true,
+      formats: true,
+      matchModes: true,
+      defaultFormat: true,
+      supportsGroupStage: true,
+      supportsKnockout: true,
+      scoringConfig: true,
+      isRetired: true,
+    },
+  });
+  if (!game) return res.status(404).json({ error: 'Game not found' });
+  return res.json({ game });
 });
 
 router.post(
@@ -52,6 +97,10 @@ router.post(
       statFields,
       mapsAndModes,
       formats,
+      matchModes,
+      defaultFormat,
+      supportsGroupStage,
+      supportsKnockout,
       scoringConfig,
       rulesMarkdown,
     } = req.body;
@@ -70,15 +119,20 @@ router.post(
         logoUrl: logoUrl || null,
         bannerUrl: bannerUrl || null,
         teamSize: Number(teamSize || 5),
-        substitutesCount: Number(substitutesCount || 2),
+        substitutesCount: Number(substitutesCount ?? 2),
         inGameRoles: inGameRoles || [],
         statFields: statFields || [],
         mapsAndModes: mapsAndModes || [],
         formats: formats || ['SINGLE_ELIMINATION'],
+        matchModes: matchModes || ['HEAD_TO_HEAD'],
+        defaultFormat: defaultFormat || 'SINGLE_ELIMINATION',
+        supportsGroupStage: supportsGroupStage !== undefined ? Boolean(supportsGroupStage) : true,
+        supportsKnockout: supportsKnockout !== undefined ? Boolean(supportsKnockout) : true,
         scoringConfig: scoringConfig || {},
         rulesMarkdown: rulesMarkdown || '',
       },
     });
+    cacheDelPrefix('pub:').catch(() => {});
     return res.status(201).json({ game });
   }
 );
@@ -100,6 +154,10 @@ router.patch(
       'statFields',
       'mapsAndModes',
       'formats',
+      'matchModes',
+      'defaultFormat',
+      'supportsGroupStage',
+      'supportsKnockout',
       'scoringConfig',
       'rulesMarkdown',
       'isRetired',
@@ -114,6 +172,7 @@ router.patch(
       where: { id: req.params.id },
       data,
     });
+    cacheDelPrefix('pub:').catch(() => {});
     return res.json({ game });
   }
 );
@@ -182,10 +241,10 @@ router.post(
       const sourceTournaments = await prisma.tournament.findMany({
         where: { seasonId: copyFromSeasonId },
       });
-      const shiftMs = shiftDays * 24 * 60 * 60 * 1000;
-      for (const t of sourceTournaments) {
-        await prisma.tournament.create({
-          data: {
+      if (sourceTournaments.length > 0) {
+        const shiftMs = shiftDays * 24 * 60 * 60 * 1000;
+        await prisma.tournament.createMany({
+          data: sourceTournaments.map((t) => ({
             seasonId: season.id,
             gameId: t.gameId,
             templateId: t.templateId,
@@ -207,7 +266,7 @@ router.post(
             capPerCollege: t.capPerCollege,
             format: t.format,
             sponsorOpen: t.sponsorOpen,
-          },
+          })),
         });
       }
     }
@@ -403,6 +462,8 @@ router.post('/tournaments', authenticate, requireAdminTotp, async (req, res) => 
       maxSlots: data.maxSlots,
       capPerCollege: data.capPerCollege,
       format: data.format,
+      matchMode: req.body?.matchMode || 'HEAD_TO_HEAD',
+      groupConfig: req.body?.groupConfig || undefined,
       sponsorOpen: data.sponsorOpen,
       eligibilityRules: data.eligibilityRules,
       qualificationRules: data.qualificationRules,
@@ -415,6 +476,7 @@ router.post('/tournaments', authenticate, requireAdminTotp, async (req, res) => 
   });
 
   if (tournament.isApproved) {
+    cacheDelPrefix('pub:').catch(() => {});
     notifySubscribersOfTournament(tournament).catch((err) =>
       console.error('[NewsletterBroadcastError]', err)
     );
@@ -532,12 +594,18 @@ router.post(
   requireAdminTotp,
   requirePermission(PERMISSIONS.ENTRY_SUBMIT_OWN_COLLEGE),
   async (req, res) => {
-    const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } });
+    const tournament = await prisma.tournament.findUnique({
+      where: { id: req.params.id },
+      include: { game: true },
+    });
     if (!tournament || tournament.isCancelled) {
       return res.status(404).json({ error: 'Tournament unavailable' });
     }
     const { teamId } = req.body;
-    const team = await prisma.team.findUnique({ where: { id: teamId }, include: { college: true } });
+    const team = await prisma.team.findUnique({
+      where: { id: teamId },
+      include: { college: true, members: true },
+    });
     if (!team) return res.status(404).json({ error: 'Team not found' });
     if (!assertCollegeOwnership(req, team.collegeId)) {
       return res.status(403).json({ error: 'Cannot enter another college’s team' });
@@ -547,6 +615,53 @@ router.post(
       return res.status(403).json({
         error: `College status is ${team.college.status}. Only APPROVED colleges may enter tournaments.`,
       });
+    }
+    if (team.gameId !== tournament.gameId) {
+      return res.status(400).json({
+        error: `Team game does not match tournament game (${tournament.game.name}).`,
+      });
+    }
+
+    // Roster validation against Game configuration
+    const activeMembers = team.members.filter((m) => m.status === 'ACTIVE' || m.status === 'SUBSTITUTE');
+    const playerIds = activeMembers.map((m) => m.playerId);
+    if (new Set(playerIds).size !== playerIds.length) {
+      return res.status(400).json({ error: 'Duplicate players detected in team roster.' });
+    }
+    const starters = activeMembers.filter((m) => m.slotType !== 'SUBSTITUTE');
+    const subs = activeMembers.filter((m) => m.slotType === 'SUBSTITUTE');
+    if (starters.length !== tournament.game.teamSize) {
+      return res.status(400).json({
+        error: `Roster requires exactly ${tournament.game.teamSize} starter(s) for ${tournament.game.name} (found ${starters.length}).`,
+      });
+    }
+    if (subs.length > tournament.game.substitutesCount) {
+      return res.status(400).json({
+        error: `Roster exceeds maximum ${tournament.game.substitutesCount} substitute(s) for ${tournament.game.name}.`,
+      });
+    }
+    if (!team.leaderPlayerId && starters.length > 1) {
+      return res.status(400).json({ error: 'Team must have a designated team leader.' });
+    }
+
+    // Prevent conflicting player registrations across teams in the same tournament
+    if (playerIds.length > 0) {
+      const conflictingEntries = await prisma.tournamentEntry.findFirst({
+        where: {
+          tournamentId: tournament.id,
+          teamId: { not: team.id },
+          status: { notIn: ['WITHDRAWN', 'REJECTED'] },
+          team: {
+            members: { some: { playerId: { in: playerIds } } },
+          },
+        },
+        include: { team: { select: { name: true } } },
+      });
+      if (conflictingEntries) {
+        return res.status(409).json({
+          error: `One or more players are already registered in this tournament with team "${conflictingEntries.team.name}".`,
+        });
+      }
     }
 
     if (tournament.seasonId) {
@@ -635,24 +750,24 @@ router.post(
       orderBy: [{ seed: 'asc' }, { createdAt: 'asc' }],
     });
 
-    const createdMatches = [];
+    const matchPayloads = [];
     for (let i = 0; i < entries.length; i += 2) {
       const a = entries[i];
       const b = entries[i + 1];
-      const match = await prisma.match.create({
-        data: {
-          tournamentId: req.params.id,
-          roundNumber: 1,
-          matchNumber: Math.floor(i / 2) + 1,
-          bracketSlot: `R1-M${Math.floor(i / 2) + 1}`,
-          teamAId: a.teamId,
-          teamBId: b ? b.teamId : null,
-          status: b ? 'SCHEDULED' : 'COMPLETED',
-          winnerTeamId: b ? null : a.teamId,
-        },
+      matchPayloads.push({
+        tournamentId: req.params.id,
+        roundNumber: 1,
+        matchNumber: Math.floor(i / 2) + 1,
+        bracketSlot: `R1-M${Math.floor(i / 2) + 1}`,
+        teamAId: a.teamId,
+        teamBId: b ? b.teamId : null,
+        status: (b ? 'SCHEDULED' : 'COMPLETED') as any,
+        winnerTeamId: b ? null : a.teamId,
       });
-      createdMatches.push(match);
     }
+
+    const createdMatches =
+      matchPayloads.length > 0 ? await prisma.match.createManyAndReturn({ data: matchPayloads }) : [];
 
     emitBracketUpdate(req.params.id, { action: 'SEEDED', matches: createdMatches });
     return res.status(201).json({ matches: createdMatches });
@@ -686,19 +801,56 @@ router.post('/matches/:matchId/score', authenticate, requireAdminTotp, async (re
   }
 
   const { teamAScore, teamBScore, winnerTeamId, playerStats, lockImmediately } = req.body;
-  const updated = await prisma.match.update({
-    where: { id: match.id },
-    data: {
-      teamAScore: Number(teamAScore),
-      teamBScore: Number(teamBScore),
-      winnerTeamId: winnerTeamId || null,
-      playerStats: playerStats || match.playerStats,
-      status: isSuper && lockImmediately ? 'LOCKED' : 'COMPLETED',
-      lockedAt: isSuper && lockImmediately ? new Date() : null,
-      approvedByUserId: isSuper ? req.user!.id : null,
-    },
-  });
+  const numA = Number(teamAScore);
+  const numB = Number(teamBScore);
+  const resolvedWinnerId =
+    winnerTeamId ||
+    (numA > numB ? match.teamAId : numB > numA ? match.teamBId : null);
 
+  if (
+    match.tournament.matchMode !== 'MULTI_TEAM' &&
+    resolvedWinnerId &&
+    resolvedWinnerId !== match.teamAId &&
+    resolvedWinnerId !== match.teamBId
+  ) {
+    return res.status(400).json({
+      error: 'winnerTeamId must be one of the participating teams in this match.',
+    });
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+      await tx.match.update({
+        where: { id: match.id },
+        data: {
+          teamAScore: numA,
+          teamBScore: numB,
+          winnerTeamId: resolvedWinnerId || null,
+          playerStats: playerStats || match.playerStats,
+          status: isSuper && lockImmediately ? 'LOCKED' : 'COMPLETED',
+          lockedAt: isSuper && lockImmediately ? new Date() : null,
+          approvedByUserId: isSuper ? req.user!.id : null,
+        },
+      });
+      await syncAfterMatchVerifiedTx(tx, match.id);
+      await recordOutboxEventTx(tx, {
+        eventType: 'match.result_verified',
+        entityType: 'Match',
+        entityId: match.id,
+        correlationId: (req as any).requestId || null,
+        payload: {
+          tournamentId: match.tournamentId,
+          matchId: match.id,
+          groupId: match.groupId,
+          teamAScore: numA,
+          teamBScore: numB,
+          winnerTeamId: resolvedWinnerId || null,
+        },
+      });
+      return tx.match.findUniqueOrThrow({ where: { id: match.id } });
+    });
+
+    triggerOutboxDrain();
+    cacheDelPrefix('pub:').catch(() => {});
   emitBracketUpdate(match.tournamentId, { action: 'SCORE_UPDATED', match: updated });
   return res.json({ match: updated });
 });
@@ -895,6 +1047,868 @@ router.post(
     });
 
     return res.json({ dispute });
+  }
+);
+
+// ==============================================================================
+// MULTI-STAGE TOURNAMENTS & PER-STAGE QUALIFICATION
+// ==============================================================================
+router.get('/tournaments/:id/stages', authenticate, async (req, res) => {
+  const stages = await prisma.tournamentStage.findMany({
+    where: { tournamentId: req.params.id },
+    orderBy: { order: 'asc' },
+    include: {
+      teams: {
+        include: {
+          team: { include: { college: { select: { id: true, name: true, city: true } } } },
+        },
+        orderBy: [{ seed: 'asc' }, { points: 'desc' }, { wins: 'desc' }, { createdAt: 'asc' }],
+      },
+      matches: {
+        include: {
+          teamA: { select: { id: true, name: true } },
+          teamB: { select: { id: true, name: true } },
+          winnerTeam: { select: { id: true, name: true } },
+        },
+        orderBy: [{ roundNumber: 'asc' }, { matchNumber: 'asc' }],
+      },
+    },
+  });
+  return res.json({ stages });
+});
+
+router.post(
+  '/tournaments/:id/stages',
+  authenticate,
+  requireAdminTotp,
+  requirePermission(PERMISSIONS.BRACKET_SEED_AND_RUN),
+  async (req, res) => {
+    const name = String(req.body?.name || '').trim();
+    if (name.length < 2) {
+      return res.status(400).json({ error: 'Stage name is required (min 2 characters).' });
+    }
+    const existingCount = await prisma.tournamentStage.count({
+      where: { tournamentId: req.params.id },
+    });
+    const order = Number(req.body?.order || existingCount + 1);
+    const format = String(req.body?.format || 'SINGLE_ELIMINATION');
+    const qualifyCount = Math.max(1, Number(req.body?.qualifyCount || 8));
+
+    const stage = await prisma.tournamentStage.create({
+      data: {
+        tournamentId: req.params.id,
+        name,
+        order,
+        format,
+        qualifyCount,
+        status: 'UPCOMING',
+      },
+    });
+    return res.status(201).json({ stage });
+  }
+);
+
+router.patch(
+  '/tournaments/:id/stages/:stageId',
+  authenticate,
+  requireAdminTotp,
+  requirePermission(PERMISSIONS.BRACKET_SEED_AND_RUN),
+  async (req, res) => {
+    const data: Record<string, any> = {};
+    if (typeof req.body?.name === 'string' && req.body.name.trim().length >= 2) {
+      data.name = req.body.name.trim();
+    }
+    if (req.body?.order !== undefined) data.order = Number(req.body.order);
+    if (typeof req.body?.format === 'string') data.format = req.body.format;
+    if (req.body?.qualifyCount !== undefined) data.qualifyCount = Math.max(1, Number(req.body.qualifyCount));
+    if (typeof req.body?.status === 'string') data.status = req.body.status;
+
+    const stage = await prisma.tournamentStage.update({
+      where: { id: req.params.stageId },
+      data,
+    });
+    return res.json({ stage });
+  }
+);
+
+router.delete(
+  '/tournaments/:id/stages/:stageId',
+  authenticate,
+  requireAdminTotp,
+  requirePermission(PERMISSIONS.BRACKET_SEED_AND_RUN),
+  async (req, res) => {
+    await prisma.tournamentStage.delete({ where: { id: req.params.stageId } });
+    return res.json({ deleted: true });
+  }
+);
+
+router.post(
+  '/tournaments/:id/stages/:stageId/teams',
+  authenticate,
+  requireAdminTotp,
+  requirePermission(PERMISSIONS.BRACKET_SEED_AND_RUN),
+  async (req, res) => {
+    const { mode = 'FROM_ENTRIES', sourceStageId, teamIds = [] } = req.body || {};
+    const stage = await prisma.tournamentStage.findUnique({
+      where: { id: req.params.stageId },
+    });
+    if (!stage || stage.tournamentId !== req.params.id) {
+      return res.status(404).json({ error: 'Stage not found for this tournament' });
+    }
+
+    let selectedTeamIds: string[] = [];
+    let qualifiedFromStageId: string | null = null;
+
+    if (mode === 'FROM_ENTRIES') {
+      const entries = await prisma.tournamentEntry.findMany({
+        where: { tournamentId: req.params.id, status: { in: ['APPROVED', 'QUALIFIED_ACCEPTED'] } },
+        orderBy: [{ seed: 'asc' }, { createdAt: 'asc' }],
+      });
+      selectedTeamIds = entries.map((e) => e.teamId);
+    } else if (mode === 'PROMOTE_FROM_STAGE') {
+      if (!sourceStageId) {
+        return res.status(400).json({ error: 'sourceStageId is required to promote qualifiers.' });
+      }
+      const sourceStage = await prisma.tournamentStage.findUnique({
+        where: { id: sourceStageId },
+        include: {
+          teams: true,
+          matches: { where: { status: { in: ['COMPLETED', 'LOCKED'] } } },
+        },
+      });
+      if (!sourceStage) return res.status(404).json({ error: 'Source stage not found' });
+
+      if (Array.isArray(teamIds) && teamIds.length > 0) {
+        selectedTeamIds = teamIds;
+      } else {
+        const winCounts = new Map<string, number>();
+        for (const m of sourceStage.matches) {
+          if (m.winnerTeamId) {
+            winCounts.set(m.winnerTeamId, (winCounts.get(m.winnerTeamId) || 0) + 1);
+          }
+        }
+        const sorted = [...sourceStage.teams].sort((a, b) => {
+          if (a.status === 'QUALIFIED' && b.status !== 'QUALIFIED') return -1;
+          if (b.status === 'QUALIFIED' && a.status !== 'QUALIFIED') return 1;
+          const bScore = (winCounts.get(b.teamId) || 0) + b.wins + b.points;
+          const aScore = (winCounts.get(a.teamId) || 0) + a.wins + a.points;
+          return bScore - aScore;
+        });
+        selectedTeamIds = sorted.slice(0, sourceStage.qualifyCount).map((t) => t.teamId);
+      }
+
+      await Promise.all([
+        prisma.stageTeam.updateMany({
+          where: { stageId: sourceStage.id, teamId: { in: selectedTeamIds } },
+          data: { status: 'QUALIFIED' },
+        }),
+        prisma.stageTeam.updateMany({
+          where: { stageId: sourceStage.id, teamId: { notIn: selectedTeamIds } },
+          data: { status: 'ELIMINATED' },
+        }),
+        prisma.tournamentStage.update({
+          where: { id: sourceStage.id },
+          data: { status: 'COMPLETED' },
+        }),
+      ]);
+      qualifiedFromStageId = sourceStage.id;
+    } else if (mode === 'MANUAL') {
+      selectedTeamIds = Array.isArray(teamIds) ? teamIds : [];
+    }
+
+    if (selectedTeamIds.length === 0) {
+      return res.status(400).json({ error: 'No eligible teams found to add to this stage.' });
+    }
+
+    const added = await Promise.all(
+      selectedTeamIds.map((tid, idx) =>
+        prisma.stageTeam.upsert({
+          where: { stageId_teamId: { stageId: stage.id, teamId: tid } },
+          update: {
+            seed: idx + 1,
+            status: 'ACTIVE',
+            ...(qualifiedFromStageId ? { qualifiedFromStageId } : {}),
+          },
+          create: {
+            stageId: stage.id,
+            teamId: tid,
+            seed: idx + 1,
+            status: 'ACTIVE',
+            qualifiedFromStageId,
+          },
+        })
+      )
+    );
+
+    return res.json({ count: added.length, teams: added });
+  }
+);
+
+router.patch(
+  '/tournaments/:id/stages/:stageId/teams/:stageTeamId',
+  authenticate,
+  requireAdminTotp,
+  requirePermission(PERMISSIONS.BRACKET_SEED_AND_RUN),
+  async (req, res) => {
+    const data: Record<string, any> = {};
+    if (req.body?.seed !== undefined) data.seed = Number(req.body.seed);
+    if (req.body?.groupName !== undefined) data.groupName = req.body.groupName || null;
+    if (req.body?.points !== undefined) data.points = Number(req.body.points);
+    if (req.body?.wins !== undefined) data.wins = Number(req.body.wins);
+    if (req.body?.losses !== undefined) data.losses = Number(req.body.losses);
+    if (typeof req.body?.status === 'string') data.status = req.body.status;
+
+    const updated = await prisma.stageTeam.update({
+      where: { id: req.params.stageTeamId },
+      data,
+    });
+    return res.json({ stageTeam: updated });
+  }
+);
+
+router.post(
+  '/tournaments/:id/stages/:stageId/seed-matches',
+  authenticate,
+  requireAdminTotp,
+  requirePermission(PERMISSIONS.BRACKET_SEED_AND_RUN),
+  async (req, res) => {
+    const stage = await prisma.tournamentStage.findUnique({
+      where: { id: req.params.stageId },
+      include: {
+        teams: { orderBy: [{ seed: 'asc' }, { createdAt: 'asc' }] },
+      },
+    });
+    if (!stage || stage.tournamentId !== req.params.id) {
+      return res.status(404).json({ error: 'Stage not found' });
+    }
+    if (stage.teams.length < 2) {
+      return res.status(400).json({ error: 'At least 2 teams must be in this stage to seed matches.' });
+    }
+
+    const existingMatches = await prisma.match.count({
+      where: { stageId: stage.id },
+    });
+    if (existingMatches > 0) {
+      return res.status(409).json({ error: 'Matches are already seeded for this stage.' });
+    }
+
+    const stageMatchPayloads = [];
+    for (let i = 0; i < stage.teams.length; i += 2) {
+      const a = stage.teams[i];
+      const b = stage.teams[i + 1];
+      stageMatchPayloads.push({
+        tournamentId: stage.tournamentId,
+        stageId: stage.id,
+        roundNumber: 1,
+        matchNumber: Math.floor(i / 2) + 1,
+        bracketSlot: `${stage.name} • R1-M${Math.floor(i / 2) + 1}`,
+        teamAId: a.teamId,
+        teamBId: b ? b.teamId : null,
+        status: (b ? 'SCHEDULED' : 'COMPLETED') as any,
+        winnerTeamId: b ? null : a.teamId,
+      });
+    }
+
+    const [created] = await Promise.all([
+      prisma.match.createManyAndReturn({ data: stageMatchPayloads }),
+      prisma.tournamentStage.update({
+        where: { id: stage.id },
+        data: { status: 'ACTIVE' },
+      }),
+    ]);
+
+    emitBracketUpdate(stage.tournamentId, {
+      action: 'STAGE_SEEDED',
+      stageId: stage.id,
+      matches: created.length,
+    });
+
+    return res.status(201).json({ seededMatches: created.length, matches: created });
+  }
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ADVANCED TOURNAMENT ENGINE: GROUPS, ROUND-ROBIN FIXTURES, STANDINGS & BRACKET
+// ─────────────────────────────────────────────────────────────────────────────
+
+function extractScoringAndTieBreakers(tournament: { groupConfig?: any }) {
+  const cfg = (tournament.groupConfig as Record<string, any>) || {};
+  const scoring: ScoringRules = {
+    winPoints: Number(cfg.winPoints ?? 3),
+    drawPoints: Number(cfg.drawPoints ?? 1),
+    lossPoints: Number(cfg.lossPoints ?? 0),
+  };
+  const tieBreakers: TieBreakerRule[] = Array.isArray(cfg.tieBreakers) && cfg.tieBreakers.length > 0
+    ? cfg.tieBreakers
+    : ['POINTS', 'HEAD_TO_HEAD', 'SCORE_DIFF', 'SCORE_FOR'];
+  return { scoring, tieBreakers, cfg };
+}
+
+router.get('/tournaments/:id/groups', async (req, res) => {
+  const groups = await prisma.tournamentGroup.findMany({
+    where: { tournamentId: req.params.id },
+    orderBy: { order: 'asc' },
+    include: {
+      teams: {
+        orderBy: [{ rank: 'asc' }, { points: 'desc' }, { seed: 'asc' }],
+        include: {
+          team: { select: { id: true, name: true, logoUrl: true } },
+        },
+      },
+      matches: {
+        orderBy: [{ roundNumber: 'asc' }, { matchNumber: 'asc' }],
+        include: {
+          teamA: { select: { id: true, name: true, logoUrl: true } },
+          teamB: { select: { id: true, name: true, logoUrl: true } },
+        },
+      },
+    },
+  });
+  return res.json({ groups });
+});
+
+router.post(
+  '/tournaments/:id/groups/generate',
+  authenticate,
+  requireAdminTotp,
+  requirePermission(PERMISSIONS.BRACKET_SEED_AND_RUN),
+  async (req, res) => {
+    const tournament = await prisma.tournament.findUnique({
+      where: { id: req.params.id },
+      include: { game: true },
+    });
+    if (!tournament) return res.status(404).json({ error: 'Tournament not found' });
+
+    const {
+      numGroups = 4,
+      namingPrefix = 'Group',
+      allocationMethod = 'SNAKE',
+      doubleRoundRobin = false,
+      qualifyPerGroup = 2,
+      winPoints = 3,
+      drawPoints = 1,
+      lossPoints = 0,
+      tieBreakers = ['POINTS', 'HEAD_TO_HEAD', 'SCORE_DIFF', 'SCORE_FOR'],
+      generateFixtures = true,
+      stageId,
+    } = req.body || {};
+
+    const entries = await prisma.tournamentEntry.findMany({
+      where: {
+        tournamentId: tournament.id,
+        status: { in: ['APPROVED', 'QUALIFIED_ACCEPTED'] },
+      },
+      orderBy: [{ seed: 'asc' }, { createdAt: 'asc' }],
+    });
+
+    if (entries.length < 2) {
+      return res.status(400).json({ error: 'At least 2 approved teams are required to generate groups.' });
+    }
+    const groupCount = Math.max(1, Math.min(Number(numGroups), entries.length));
+    const names = buildGroupNames(groupCount, namingPrefix);
+    const allocated = allocateTeamsToGroups(
+      entries.map((e, idx) => ({ teamId: e.teamId, seed: e.seed ?? idx + 1 })),
+      groupCount,
+      allocationMethod as GroupAllocationMethod
+    );
+
+    const result = await prisma.$transaction(async (tx) => {
+      await tx.match.deleteMany({
+        where: { tournamentId: tournament.id, groupId: { not: null } },
+      });
+      await tx.stageTeam.deleteMany({
+        where: { group: { tournamentId: tournament.id } },
+      });
+      await tx.tournamentGroup.deleteMany({
+        where: { tournamentId: tournament.id },
+      });
+
+      const targetStage =
+        stageId ||
+        (
+          await tx.tournamentStage.create({
+            data: {
+              tournamentId: tournament.id,
+              name: 'Group Stage',
+              order: 1,
+              stageType: 'GROUP_STAGE',
+              status: 'ACTIVE',
+              qualifyCount: groupCount * Number(qualifyPerGroup),
+              config: {
+                numGroups: groupCount,
+                allocationMethod,
+                doubleRoundRobin: Boolean(doubleRoundRobin),
+                qualifyPerGroup: Number(qualifyPerGroup),
+                winPoints: Number(winPoints),
+                drawPoints: Number(drawPoints),
+                lossPoints: Number(lossPoints),
+                tieBreakers,
+              },
+            },
+          })
+        ).id;
+
+      await tx.tournament.update({
+        where: { id: tournament.id },
+        data: {
+          groupConfig: {
+            numGroups: groupCount,
+            allocationMethod,
+            doubleRoundRobin: Boolean(doubleRoundRobin),
+            qualifyPerGroup: Number(qualifyPerGroup),
+            winPoints: Number(winPoints),
+            drawPoints: Number(drawPoints),
+            lossPoints: Number(lossPoints),
+            tieBreakers,
+          },
+        },
+      });
+
+      const createdGroups = [];
+      for (let i = 0; i < groupCount; i++) {
+        const grp = await tx.tournamentGroup.create({
+          data: {
+            tournamentId: tournament.id,
+            stageId: targetStage,
+            code: names[i].code,
+            name: names[i].name,
+            order: i + 1,
+            qualifyCount: Number(qualifyPerGroup),
+          },
+        });
+
+        const groupTeams = allocated[i];
+        if (groupTeams.length > 0) {
+          await tx.stageTeam.createMany({
+            data: groupTeams.map((t, idx) => ({
+              stageId: targetStage,
+              groupId: grp.id,
+              teamId: t.teamId,
+              seed: t.seed ?? idx + 1,
+            })),
+          });
+        }
+
+        if (generateFixtures && groupTeams.length >= 2) {
+          const pairings = generateRoundRobinPairings(
+            groupTeams.map((t) => t.teamId),
+            Boolean(doubleRoundRobin)
+          );
+          if (pairings.length > 0) {
+            await tx.match.createMany({
+              data: pairings.map((p) => ({
+                tournamentId: tournament.id,
+                stageId: targetStage,
+                groupId: grp.id,
+                bracketType: 'GROUP',
+                roundNumber: p.roundNumber,
+                matchNumber: p.matchNumber,
+                bracketSlot: `${grp.code}-R${p.roundNumber}-M${p.matchNumber}`,
+                teamAId: p.teamAId,
+                teamBId: p.teamBId,
+                status: 'SCHEDULED',
+              })),
+            });
+          }
+        }
+        createdGroups.push(grp);
+      }
+
+      await recordOutboxEventTx(tx, {
+        eventType: 'group.allocation_completed',
+        entityType: 'Tournament',
+        entityId: tournament.id,
+        correlationId: (req as any).requestId || null,
+        payload: {
+          tournamentId: tournament.id,
+          tournamentName: tournament.name,
+          stageId: targetStage,
+          groupCount,
+        },
+      });
+
+      return { stageId: targetStage, groups: createdGroups };
+    });
+
+    triggerOutboxDrain();
+    cacheDelPrefix('pub:').catch(() => {});
+    emitBracketUpdate(tournament.id, { action: 'GROUPS_GENERATED', stageId: result.stageId });
+    return res.status(201).json(result);
+  }
+);
+
+router.patch(
+  '/tournaments/:id/groups/:groupId',
+  authenticate,
+  requireAdminTotp,
+  requirePermission(PERMISSIONS.BRACKET_SEED_AND_RUN),
+  async (req, res) => {
+    const { name, qualifyCount, teamIds } = req.body || {};
+    const group = await prisma.tournamentGroup.findFirst({
+      where: { id: req.params.groupId, tournamentId: req.params.id },
+    });
+    if (!group) return res.status(404).json({ error: 'Group not found' });
+
+    const updated = await prisma.$transaction(async (tx) => {
+      if (Array.isArray(teamIds)) {
+        const uniqueIds = Array.from(new Set(teamIds.map(String)));
+        await tx.stageTeam.deleteMany({
+          where: { groupId: group.id },
+        });
+        if (uniqueIds.length > 0 && group.stageId) {
+          await tx.stageTeam.deleteMany({
+            where: { stageId: group.stageId, teamId: { in: uniqueIds } },
+          });
+          await tx.stageTeam.createMany({
+            data: uniqueIds.map((teamId, idx) => ({
+              stageId: group.stageId!,
+              groupId: group.id,
+              teamId,
+              seed: idx + 1,
+            })),
+          });
+        }
+      }
+
+      return tx.tournamentGroup.update({
+        where: { id: group.id },
+        data: {
+          ...(name ? { name: String(name) } : {}),
+          ...(qualifyCount !== undefined ? { qualifyCount: Number(qualifyCount) } : {}),
+        },
+        include: {
+          teams: { include: { team: { select: { id: true, name: true, logoUrl: true } } } },
+        },
+      });
+    });
+
+    cacheDelPrefix('pub:').catch(() => {});
+    emitBracketUpdate(req.params.id, { action: 'GROUP_UPDATED', groupId: group.id });
+    return res.json({ group: updated });
+  }
+);
+
+router.post(
+  '/tournaments/:id/groups/:groupId/fixtures/generate',
+  authenticate,
+  requireAdminTotp,
+  requirePermission(PERMISSIONS.BRACKET_SEED_AND_RUN),
+  async (req, res) => {
+    const group = await prisma.tournamentGroup.findFirst({
+      where: { id: req.params.groupId, tournamentId: req.params.id },
+      include: { teams: { orderBy: { seed: 'asc' } } },
+    });
+    if (!group) return res.status(404).json({ error: 'Group not found' });
+    if (group.teams.length < 2) {
+      return res.status(400).json({ error: 'At least 2 teams in the group are required to generate fixtures.' });
+    }
+
+    const { doubleRoundRobin = false } = req.body || {};
+    const pairings = generateRoundRobinPairings(
+      group.teams.map((t) => t.teamId),
+      Boolean(doubleRoundRobin)
+    );
+
+    const created = await prisma.$transaction(async (tx) => {
+      await tx.match.deleteMany({
+        where: { groupId: group.id },
+      });
+      return tx.match.createManyAndReturn({
+        data: pairings.map((p) => ({
+          tournamentId: req.params.id,
+          stageId: group.stageId,
+          groupId: group.id,
+          bracketType: 'GROUP',
+          roundNumber: p.roundNumber,
+          matchNumber: p.matchNumber,
+          bracketSlot: `${group.code}-R${p.roundNumber}-M${p.matchNumber}`,
+          teamAId: p.teamAId,
+          teamBId: p.teamBId,
+          status: 'SCHEDULED',
+        })),
+      });
+    });
+
+    cacheDelPrefix('pub:').catch(() => {});
+    emitBracketUpdate(req.params.id, { action: 'FIXTURES_GENERATED', groupId: group.id, matches: created.length });
+    return res.status(201).json({ matches: created });
+  }
+);
+
+router.get('/tournaments/:id/groups/:groupId/standings', async (req, res) => {
+  const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } });
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' });
+  const group = await prisma.tournamentGroup.findFirst({
+    where: { id: req.params.groupId, tournamentId: req.params.id },
+    include: {
+      teams: { include: { team: { select: { id: true, name: true, logoUrl: true } } } },
+      matches: true,
+    },
+  });
+  if (!group) return res.status(404).json({ error: 'Group not found' });
+
+  const { scoring, tieBreakers } = extractScoringAndTieBreakers(tournament);
+  const standings = computeGroupStandings(
+    group.teams.map((st) => ({ teamId: st.teamId, teamName: st.team.name, seed: st.seed })),
+    group.matches,
+    scoring,
+    tieBreakers
+  );
+  return res.json({ group: { id: group.id, name: group.name, code: group.code }, standings });
+});
+
+router.get('/tournaments/:id/standings', async (req, res) => {
+  const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } });
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' });
+
+  const groups = await prisma.tournamentGroup.findMany({
+    where: { tournamentId: req.params.id },
+    orderBy: { order: 'asc' },
+    include: {
+      teams: { include: { team: { select: { id: true, name: true, logoUrl: true } } } },
+      matches: true,
+    },
+  });
+
+  const { scoring, tieBreakers } = extractScoringAndTieBreakers(tournament);
+  const groupStandings = groups.map((group) => ({
+    groupId: group.id,
+    code: group.code,
+    name: group.name,
+    qualifyCount: group.qualifyCount,
+    standings: computeGroupStandings(
+      group.teams.map((st) => ({ teamId: st.teamId, teamName: st.team.name, seed: st.seed })),
+      group.matches,
+      scoring,
+      tieBreakers
+    ),
+  }));
+  return res.json({ groups: groupStandings });
+});
+
+router.post(
+  '/tournaments/:id/qualify',
+  authenticate,
+  requireAdminTotp,
+  requirePermission(PERMISSIONS.BRACKET_SEED_AND_RUN),
+  async (req, res) => {
+    const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } });
+    if (!tournament) return res.status(404).json({ error: 'Tournament not found' });
+
+    const { knockoutFormat = 'SINGLE_ELIMINATION', thirdPlaceMatch = false } = req.body || {};
+
+    const unresolvedGroupMatches = await prisma.match.count({
+      where: {
+        tournamentId: tournament.id,
+        groupId: { not: null },
+        status: { notIn: ['COMPLETED', 'LOCKED'] },
+      },
+    });
+    if (unresolvedGroupMatches > 0) {
+      return res.status(409).json({
+        error: `Cannot qualify teams while ${unresolvedGroupMatches} group match(es) are still unresolved or disputed.`,
+      });
+    }
+
+    const groups = await prisma.tournamentGroup.findMany({
+      where: { tournamentId: tournament.id },
+      orderBy: { order: 'asc' },
+      include: {
+        teams: { include: { team: { select: { id: true, name: true } } } },
+        matches: true,
+      },
+    });
+    if (groups.length === 0) {
+      return res.status(400).json({ error: 'No groups found for this tournament.' });
+    }
+
+    const { scoring, tieBreakers, cfg } = extractScoringAndTieBreakers(tournament);
+    const qualifyPerGroup = Number(req.body?.qualifyPerGroup ?? cfg.qualifyPerGroup ?? groups[0].qualifyCount ?? 2);
+
+    const standingsByGroup = groups.map((g) => ({
+      groupCode: g.code,
+      rows: computeGroupStandings(
+        g.teams.map((st) => ({ teamId: st.teamId, teamName: st.team.name, seed: st.seed })),
+        g.matches,
+        scoring,
+        tieBreakers
+      ),
+    }));
+    const qualifiedTeamIds = orderQualifiersForKnockout(standingsByGroup, qualifyPerGroup);
+    if (qualifiedTeamIds.length < 2) {
+      return res.status(400).json({ error: 'At least 2 qualified teams are required for knockout.' });
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const existingKnockout = await tx.tournamentStage.findFirst({
+        where: { tournamentId: tournament.id, stageType: 'KNOCKOUT' },
+      });
+      if (existingKnockout) {
+        throw new Error('Knockout stage already generated for this tournament.');
+      }
+
+      const stageCount = await tx.tournamentStage.count({ where: { tournamentId: tournament.id } });
+      const knockoutStage = await tx.tournamentStage.create({
+        data: {
+          tournamentId: tournament.id,
+          name: 'Knockout Finals',
+          order: stageCount + 1,
+          stageType: 'KNOCKOUT',
+          status: 'ACTIVE',
+          qualifyCount: 1,
+          config: { knockoutFormat, thirdPlaceMatch: Boolean(thirdPlaceMatch) },
+        },
+      });
+
+      await tx.stageTeam.createMany({
+        data: qualifiedTeamIds.map((teamId, idx) => ({
+          stageId: knockoutStage.id,
+          teamId,
+          seed: idx + 1,
+        })),
+      });
+
+      const matches = await generateKnockoutBracketTx(tx, {
+        tournamentId: tournament.id,
+        stageId: knockoutStage.id,
+        teamIds: qualifiedTeamIds,
+        format: knockoutFormat,
+        thirdPlaceMatch: Boolean(thirdPlaceMatch),
+      });
+
+      await recordOutboxEventTx(tx, {
+        eventType: 'qualification.completed',
+        entityType: 'Tournament',
+        entityId: tournament.id,
+        correlationId: (req as any).requestId || null,
+        payload: {
+          tournamentId: tournament.id,
+          tournamentName: tournament.name,
+          stageId: knockoutStage.id,
+          qualifiedCount: qualifiedTeamIds.length,
+        },
+      });
+
+      return { stage: knockoutStage, qualifiedTeamIds, matches };
+    });
+
+    triggerOutboxDrain();
+    cacheDelPrefix('pub:').catch(() => {});
+    emitBracketUpdate(tournament.id, { action: 'KNOCKOUT_QUALIFIED', stageId: result.stage.id });
+    return res.status(201).json(result);
+  }
+);
+
+router.post(
+  '/tournaments/:id/seed-bracket',
+  authenticate,
+  requireAdminTotp,
+  requirePermission(PERMISSIONS.BRACKET_SEED_AND_RUN),
+  async (req, res) => {
+    const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } });
+    if (!tournament) return res.status(404).json({ error: 'Tournament not found' });
+
+    const { format = tournament.format || 'SINGLE_ELIMINATION', thirdPlaceMatch = false, stageId } = req.body || {};
+    const entries = await prisma.tournamentEntry.findMany({
+      where: {
+        tournamentId: tournament.id,
+        status: { in: ['APPROVED', 'QUALIFIED_ACCEPTED'] },
+      },
+      orderBy: [{ seed: 'asc' }, { createdAt: 'asc' }],
+    });
+    if (entries.length < 2) {
+      return res.status(400).json({ error: 'At least 2 approved teams are required to seed a bracket.' });
+    }
+
+    const matches = await prisma.$transaction(async (tx) => {
+      await tx.match.deleteMany({
+        where: {
+          tournamentId: tournament.id,
+          groupId: null,
+          ...(stageId ? { stageId } : {}),
+        },
+      });
+      const generated = await generateKnockoutBracketTx(tx, {
+        tournamentId: tournament.id,
+        stageId: stageId || null,
+        teamIds: entries.map((e) => e.teamId),
+        format,
+        thirdPlaceMatch: Boolean(thirdPlaceMatch),
+      });
+      await recordOutboxEventTx(tx, {
+        eventType: 'bracket.generated',
+        entityType: 'Tournament',
+        entityId: tournament.id,
+        correlationId: (req as any).requestId || null,
+        payload: {
+          tournamentId: tournament.id,
+          tournamentName: tournament.name,
+          format,
+          totalMatches: generated.totalMatches,
+        },
+      });
+      return generated;
+    });
+
+    triggerOutboxDrain();
+    cacheDelPrefix('pub:').catch(() => {});
+    emitBracketUpdate(tournament.id, { action: 'BRACKET_SEEDED', matches: matches.totalMatches });
+    return res.status(201).json({ matches });
+  }
+);
+
+router.get('/tournaments/:id/bracket', async (req, res) => {
+  const matches = await prisma.match.findMany({
+    where: { tournamentId: req.params.id, groupId: null },
+    orderBy: [{ bracketType: 'asc' }, { roundNumber: 'asc' }, { matchNumber: 'asc' }],
+    include: {
+      teamA: { select: { id: true, name: true, logoUrl: true } },
+      teamB: { select: { id: true, name: true, logoUrl: true } },
+      participants: {
+        orderBy: { placement: 'asc' },
+        include: { team: { select: { id: true, name: true, logoUrl: true } } },
+      },
+    },
+  });
+  return res.json({ matches });
+});
+
+router.post(
+  '/matches/:matchId/participants',
+  authenticate,
+  requireAdminTotp,
+  requirePermission(PERMISSIONS.BRACKET_SEED_AND_RUN),
+  async (req, res) => {
+    const match = await prisma.match.findUnique({ where: { id: req.params.matchId } });
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+
+    const { participants } = req.body || {};
+    if (!Array.isArray(participants) || participants.length === 0) {
+      return res.status(400).json({ error: 'participants array is required' });
+    }
+    const participantIds = participants.map((p: any) => String(p.teamId));
+    if (new Set(participantIds).size !== participantIds.length) {
+      return res.status(400).json({ error: 'Duplicate teamId in match participants is not allowed.' });
+    }
+
+    const saved = await prisma.$transaction(async (tx) => {
+      await tx.matchParticipant.deleteMany({ where: { matchId: match.id } });
+      return tx.matchParticipant.createManyAndReturn({
+        data: participants.map((p: any, idx: number) => ({
+          matchId: match.id,
+          teamId: String(p.teamId),
+          lobbySlot: p.lobbySlot !== undefined ? Number(p.lobbySlot) : idx + 1,
+          placement: p.placement !== undefined ? Number(p.placement) : null,
+          kills: Number(p.kills ?? 0),
+          points: Number(p.points ?? 0),
+          stats: p.stats || undefined,
+        })),
+      });
+    });
+
+    cacheDelPrefix('pub:').catch(() => {});
+    emitBracketUpdate(match.tournamentId, { action: 'LOBBY_PARTICIPANTS_UPDATED', matchId: match.id });
+    return res.json({ participants: saved });
   }
 );
 

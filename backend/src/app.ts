@@ -3,7 +3,9 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import rateLimit from 'express-rate-limit';
 import * as Sentry from '@sentry/node';
+import { attachRequestId, idempotencyMiddleware } from './middleware/security';
 import authRoutes from './routes/auth.routes';
 import publicRoutes from './routes/public.routes';
 import collegesRoutes from './routes/colleges.routes';
@@ -12,6 +14,7 @@ import tournamentsMatchesRoutes from './routes/tournaments-matches.routes';
 import superAdminRoutes from './routes/super-admin.routes';
 import playerPortalRoutes from './routes/player-portal.routes';
 import mediaRoutes from './routes/media.routes';
+import webhookRoutes from './webhooks/webhook.routes';
 import { authenticate } from './middleware/auth';
 import { prisma } from './lib/prisma';
 
@@ -31,6 +34,7 @@ export function createApp() {
     .map((s) => s.trim())
     .filter(Boolean);
 
+  app.use(attachRequestId);
   app.use(helmet());
   app.use(
     cors({
@@ -45,11 +49,26 @@ export function createApp() {
   );
   app.use(express.json({ limit: '4mb' }));
   app.use(morgan(process.env.NODE_ENV === 'test' ? 'tiny' : 'dev'));
+  app.use(
+    '/api/v1',
+    rateLimit({
+      windowMs: 60 * 1000,
+      max: 300,
+      standardHeaders: true,
+      legacyHeaders: false,
+    }),
+    idempotencyMiddleware
+  );
 
   app.get('/health', async (_req, res) => {
     try {
       await prisma.$queryRaw`SELECT 1`;
-      return res.json({ status: 'ok', service: 'gw-backend', region: process.env.S3_REGION || 'ap-south-1' });
+      return res.json({
+        status: 'ok',
+        service: 'gw-backend',
+        region: process.env.S3_REGION || 'ap-south-1',
+        redis: Boolean(process.env.REDIS_URL),
+      });
     } catch (err) {
       return res.status(503).json({ status: 'degraded', error: String(err) });
     }
@@ -63,6 +82,7 @@ export function createApp() {
   app.use('/api/v1/super-admin', superAdminRoutes);
   app.use('/api/v1/player', playerPortalRoutes);
   app.use('/api/v1/media', mediaRoutes);
+  app.use('/api/v1/admin', webhookRoutes);
 
   app.get('/api/v1/notifications', authenticate, async (req, res) => {
     const notifications = await prisma.notification.findMany({
@@ -81,13 +101,17 @@ export function createApp() {
     return res.json({ ok: true });
   });
 
-  app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-    console.error('[Backend Error]', err);
+  app.use((err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    console.error(`[Backend Error] requestId=${req.requestId || 'n/a'}`, err);
     if (process.env.SENTRY_DSN) {
       Sentry.captureException(err);
     }
-    return res.status(err.status || 500).json({
+    const status = err.status || 500;
+    return res.status(status).json({
       error: err.message || 'Internal server error',
+      code: err.code || (status >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_ERROR'),
+      requestId: req.requestId || null,
+      retryable: status >= 500,
     });
   });
 

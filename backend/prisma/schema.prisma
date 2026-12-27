@@ -160,6 +160,7 @@ model User {
   notifications       Notification[]
   scoreProposals      ScoreCorrectionRequest[] @relation("ProposedCorrections")
   scoreApprovals      ScoreCorrectionRequest[] @relation("ApprovedCorrections")
+  webhookEndpoints    WebhookEndpoint[]
   disputesRaised      Dispute[] @relation("RaisedDisputes")
   disputesRuled       Dispute[] @relation("RuledDisputes")
   announcements       Announcement[]
@@ -383,11 +384,13 @@ model Team {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  members        TeamMember[]
-  entries        TournamentEntry[]
-  matchesAsA     Match[]      @relation("MatchTeamA")
-  matchesAsB     Match[]      @relation("MatchTeamB")
-  matchesWon     Match[]      @relation("MatchWinner")
+  members             TeamMember[]
+  entries             TournamentEntry[]
+  stageParticipations StageTeam[]
+  matchParticipations MatchParticipant[]
+  matchesAsA          Match[]      @relation("MatchTeamA")
+  matchesAsB          Match[]      @relation("MatchTeamB")
+  matchesWon          Match[]      @relation("MatchWinner")
 }
 
 model TeamMember {
@@ -402,6 +405,7 @@ model TeamMember {
   createdAt  DateTime @default(now())
 
   @@unique([teamId, playerId])
+  @@index([playerId, status])
 }
 
 model Game {
@@ -416,8 +420,12 @@ model Game {
   inGameRoles      Json                 @default("[]")
   statFields       Json                 @default("[]")
   mapsAndModes     Json                 @default("[]")
-  formats          Json                 @default("[\"SINGLE_ELIMINATION\",\"DOUBLE_ELIMINATION\"]")
-  scoringConfig    Json                 @default("{}")
+  formats            Json                 @default("[\"SINGLE_ELIMINATION\",\"DOUBLE_ELIMINATION\"]")
+  matchModes         Json                 @default("[\"HEAD_TO_HEAD\"]")
+  defaultFormat      String               @default("SINGLE_ELIMINATION")
+  supportsGroupStage Boolean              @default(true)
+  supportsKnockout   Boolean              @default(true)
+  scoringConfig      Json                 @default("{}")
   rulesMarkdown    String               @default("")
   isRetired        Boolean              @default(false)
   createdAt        DateTime             @default(now())
@@ -501,6 +509,8 @@ model Tournament {
   maxSlots           Int             @default(32)
   capPerCollege      Int             @default(2)
   format             String          @default("SINGLE_ELIMINATION")
+  matchMode          String          @default("HEAD_TO_HEAD") // HEAD_TO_HEAD | MULTI_TEAM
+  groupConfig        Json            @default("{}")
   eligibilityRules   Json            @default("{}")
   qualificationRules Json            @default("{}")
   prizes             Json            @default("{}")
@@ -515,10 +525,84 @@ model Tournament {
 
   scheduleLogs       TournamentScheduleLog[]
   entries            TournamentEntry[]
+  stages             TournamentStage[]
+  groups             TournamentGroup[]
   matches            Match[]
   sponsorApplications SponsorApplication[]
 
   @@index([seasonId, gameId, level])
+}
+
+model TournamentStage {
+  id           String      @id @default(cuid())
+  tournamentId String
+  tournament   Tournament  @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  order        Int         @default(1)
+  name         String
+  stageType    String      @default("KNOCKOUT") // GROUP | KNOCKOUT | ROUND_ROBIN | MULTI_TEAM_LOBBY
+  format       String      @default("SINGLE_ELIMINATION")
+  qualifyCount Int         @default(8)
+  config       Json        @default("{}")
+  status       String      @default("UPCOMING") // UPCOMING | ACTIVE | COMPLETED
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  groups       TournamentGroup[]
+  teams        StageTeam[]
+  matches      Match[]
+
+  @@index([tournamentId, order])
+}
+
+model TournamentGroup {
+  id           String           @id @default(cuid())
+  tournamentId String
+  tournament   Tournament       @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  stageId      String?
+  stage        TournamentStage? @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  name         String
+  code         String
+  order        Int              @default(1)
+  qualifyCount Int              @default(2)
+  status       String           @default("UPCOMING") // UPCOMING | ACTIVE | COMPLETED
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  teams        StageTeam[]
+  matches      Match[]
+
+  @@unique([tournamentId, name])
+  @@unique([tournamentId, code])
+  @@unique([tournamentId, order])
+  @@index([tournamentId, order])
+}
+
+model StageTeam {
+  id                   String           @id @default(cuid())
+  stageId              String
+  stage                TournamentStage  @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  groupId              String?
+  group                TournamentGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  teamId               String
+  team                 Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  seed                 Int?
+  groupName            String?
+  played               Int              @default(0)
+  points               Int              @default(0)
+  wins                 Int              @default(0)
+  draws                Int              @default(0)
+  losses               Int              @default(0)
+  scoreFor             Int              @default(0)
+  scoreAgainst         Int              @default(0)
+  rank                 Int?
+  qualifiedFromStageId String?
+  status               String           @default("ACTIVE") // ACTIVE | QUALIFIED | ELIMINATED
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  @@unique([stageId, teamId])
+  @@index([stageId, status])
+  @@index([groupId, points])
 }
 
 model TournamentScheduleLog {
@@ -549,16 +633,27 @@ model TournamentEntry {
   updatedAt    DateTime    @updatedAt
 
   @@unique([tournamentId, teamId])
+  @@index([collegeId, status])
+  @@index([teamId])
 }
 
 model Match {
-  id              String      @id @default(cuid())
-  tournamentId    String
-  tournament    Tournament  @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
-  roundNumber     Int         @default(1)
-  matchNumber     Int         @default(1)
-  bracketSlot     String?
-  teamAId         String?
+  id                String           @id @default(cuid())
+  tournamentId      String
+  tournament        Tournament       @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  stageId           String?
+  stage             TournamentStage? @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  groupId           String?
+  group             TournamentGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  bracketType       String           @default("WINNERS") // GROUP | ROUND_ROBIN | WINNERS | LOSERS | GRAND_FINAL | THIRD_PLACE | MULTI_TEAM
+  roundNumber       Int              @default(1)
+  matchNumber       Int              @default(1)
+  bracketSlot       String?
+  nextWinnerMatchId String?
+  nextWinnerSlot    String?          // A | B
+  nextLoserMatchId  String?
+  nextLoserSlot     String?          // A | B
+  teamAId           String?
   teamA           Team?       @relation("MatchTeamA", fields: [teamAId], references: [id])
   teamBId         String?
   teamB           Team?       @relation("MatchTeamB", fields: [teamBId], references: [id])
@@ -577,7 +672,29 @@ model Match {
   updatedAt       DateTime    @updatedAt
 
   correctionRequests ScoreCorrectionRequest[]
-  disputes        Dispute[]
+  disputes           Dispute[]
+  participants       MatchParticipant[]
+
+  @@index([tournamentId, stageId, roundNumber])
+  @@index([groupId, roundNumber])
+}
+
+model MatchParticipant {
+  id              String   @id @default(cuid())
+  matchId         String
+  match           Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  teamId          String
+  team            Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  placement       Int?
+  kills           Int      @default(0)
+  placementPoints Int      @default(0)
+  totalPoints     Int      @default(0)
+  stats           Json     @default("{}")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([matchId, teamId])
+  @@index([matchId, totalPoints])
 }
 
 model ScoreCorrectionRequest {
@@ -658,6 +775,9 @@ model SponsorApplication {
   reviewReason          String?
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
+
+  @@index([tournamentId, status])
+  @@index([status])
 }
 
 model ContentItem {
@@ -706,6 +826,7 @@ model Notification {
   createdAt DateTime  @default(now())
 
   @@index([userId, readAt])
+  @@index([userId, createdAt])
 }
 
 model PlatformSetting {
@@ -730,6 +851,7 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([createdAt])
+  @@index([actorUserId, createdAt])
 }
 
 model NewsletterSubscriber {
@@ -738,4 +860,105 @@ model NewsletterSubscriber {
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+enum OutboxEventStatus {
+  PENDING
+  PROCESSING
+  PROCESSED
+  FAILED
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  PROCESSING
+  DELIVERED
+  RETRYING
+  FAILED
+  CANCELLED
+}
+
+model OutboxEvent {
+  id            String            @id @default(cuid())
+  eventType     String
+  eventVersion  Int               @default(1)
+  entityType    String
+  entityId      String
+  correlationId String?
+  payload       Json
+  status        OutboxEventStatus @default(PENDING)
+  attempts      Int               @default(0)
+  lastError     String?
+  nextRetryAt   DateTime          @default(now())
+  lockedAt      DateTime?
+  lockedBy      String?
+  processedAt   DateTime?
+  createdAt     DateTime          @default(now())
+
+  @@index([status, nextRetryAt, createdAt])
+  @@index([entityType, entityId])
+  @@index([eventType, createdAt])
+}
+
+model WebhookEndpoint {
+  id              String            @id @default(cuid())
+  name            String
+  description     String?
+  url             String
+  encryptedSecret String
+  secretVersion   Int               @default(1)
+  events          String[]
+  scope           String            @default("GLOBAL") // GLOBAL | COLLEGE | DISCORD
+  collegeId       String?
+  ownerId         String
+  owner           User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  isActive        Boolean           @default(true)
+  isVerified      Boolean           @default(false)
+  lastDeliveredAt DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  deliveries      WebhookDelivery[]
+
+  @@index([isActive, scope])
+  @@index([collegeId])
+  @@index([ownerId])
+}
+
+model WebhookEvent {
+  id            String            @id @default(cuid())
+  eventType     String
+  eventVersion  Int               @default(1)
+  entityType    String
+  entityId      String
+  correlationId String?
+  payload       Json
+  createdAt     DateTime          @default(now())
+  deliveries    WebhookDelivery[]
+
+  @@index([eventType, createdAt])
+}
+
+model WebhookDelivery {
+  id                  String                @id @default(cuid())
+  eventId             String
+  event               WebhookEvent          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  endpointId          String
+  endpoint            WebhookEndpoint       @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  status              WebhookDeliveryStatus @default(PENDING)
+  secretVersion       Int                   @default(1)
+  attempts            Int                   @default(0)
+  attemptHistory      Json                  @default("[]")
+  responseCode        Int?
+  responseBodySummary String?
+  latencyMs           Int?
+  lastError           String?
+  nextRetryAt         DateTime?
+  deliveredAt         DateTime?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  @@unique([eventId, endpointId])
+  @@index([status, nextRetryAt])
+  @@index([endpointId, createdAt])
+  @@index([endpointId, status, nextRetryAt])
 }

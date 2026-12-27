@@ -4,12 +4,12 @@ import { API_BASE } from '@/lib/api';
 import { formatEnumLabel } from '@/lib/format';
 import { Badge, Card } from '@/components/ui/primitives';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 30;
 
 async function getGames() {
   try {
     if (!API_BASE) return [];
-    const res = await fetch(`${API_BASE}/public/overview`, { cache: 'no-store' });
+    const res = await fetch(`${API_BASE}/public/overview`, { next: { revalidate: 30 } });
     if (!res.ok) return [];
     const data = await res.json();
     return data?.games || [];

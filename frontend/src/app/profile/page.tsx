@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import { DashboardSkeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -227,7 +228,7 @@ export default function ProfilePage() {
   }, [loading, user, router]);
 
   if (loading || !user) {
-    return null;
+    return <DashboardSkeleton />;
   }
 
   const selectedGame = games.find((g) => g.id === gameForm.gameId);

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 
 export function SubscribeBanner() {
@@ -24,6 +25,7 @@ export function SubscribeBanner() {
         res.message || 'Subscribed! You will receive tournament updates and schedules in your inbox.'
       );
       setEmail('');
+      setOpen(false);
     } catch (error: any) {
       setErr(error.message || 'Unable to subscribe right now.');
     } finally {
@@ -46,8 +48,13 @@ export function SubscribeBanner() {
 
           {!open ? (
             <button
-              onClick={() => setOpen(true)}
-              className="gold-gradient shrink-0 rounded-lg px-6 py-3 text-xs font-bold uppercase tracking-wider text-white shadow transition-all cursor-pointer"
+              type="button"
+              onClick={() => {
+                setMsg(null);
+                setErr(null);
+                setOpen(true);
+              }}
+              className="gold-gradient shrink-0 rounded-lg px-6 py-3 text-xs font-bold uppercase tracking-wider text-black shadow transition-all cursor-pointer"
             >
               SUBSCRIBE NOW
             </button>
@@ -64,14 +71,20 @@ export function SubscribeBanner() {
               <button
                 type="submit"
                 disabled={loading}
-                className="gold-gradient shrink-0 rounded-lg px-5 py-2 text-xs font-bold uppercase tracking-wider text-white cursor-pointer disabled:opacity-50"
+                className="gold-gradient shrink-0 rounded-lg px-5 py-2 text-xs font-bold uppercase tracking-wider text-black cursor-pointer disabled:opacity-50"
               >
                 {loading ? 'Sending...' : 'Confirm'}
               </button>
             </form>
           )}
         </div>
-        {msg && <p className="mt-2 text-xs font-medium text-emerald-500">{msg}</p>}
+
+        {msg && (
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+            <span>{msg}</span>
+          </div>
+        )}
         {err && <p className="mt-2 text-xs font-medium text-rose-500">{err}</p>}
       </div>
     </div>

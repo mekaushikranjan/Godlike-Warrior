@@ -7,6 +7,7 @@ import {
   type RoleKey,
 } from '../shared';
 import { prisma } from '../lib/prisma';
+import { cacheDelPrefix } from '../lib/cache';
 import { authenticate, requireAdminTotp, requirePermission } from '../middleware/auth';
 import { recordAuditLog } from '../lib/audit';
 import { dispatchNotification, notifyAllSuperAdmins } from '../services/notifications.service';
@@ -113,6 +114,7 @@ router.post(
       category: 'SPONSOR_REVIEW',
     });
 
+    cacheDelPrefix('pub:').catch(() => {});
     return res.json({ sponsor: updated });
   }
 );
@@ -246,6 +248,7 @@ router.put('/settings/about-images', requirePermission(PERMISSIONS.CONTENT_AND_C
     ipAddress: req.ip,
   });
 
+  cacheDelPrefix('pub:').catch(() => {});
   return res.json({ aboutImages: saved.value });
 });
 

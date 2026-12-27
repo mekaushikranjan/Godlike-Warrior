@@ -1,33 +1,66 @@
 import 'dotenv/config';
 import http from 'http';
-import { Server } from 'socket.io';
 import { createApp } from './app';
-import { setSocketServer } from './lib/realtime';
+import { prisma } from './lib/prisma';
+import { ensureRedisConnected, getSharedRedisClient } from './lib/cache';
 import { initNotificationQueue } from './services/notifications.service';
+import { closeSocketAdapters, initializeSocketServer } from './realtime/socket-manager';
+import { closeWebhookQueue, initWebhookQueue } from './webhooks/webhook-delivery.service';
+import { startOutboxProcessor, stopOutboxProcessor } from './events/event-processor';
 
 const PORT = Number(process.env.PORT || 4000);
 const app = createApp();
 const server = http.createServer(app);
 
-const io = new Server(server, {
-  cors: {
-    origin: process.env.FRONTEND_URL,
-    credentials: true,
-  },
-});
+initializeSocketServer(server);
 
-io.on('connection', (socket) => {
-  socket.on('join:tournament', (tournamentId: string) => {
-    if (tournamentId) socket.join(`tournament:${tournamentId}`);
+async function startServer() {
+  try {
+    await prisma.$connect();
+    await prisma.$queryRaw`SELECT 1`;
+    console.log('[gw-backend] PostgreSQL (Neon) connected');
+  } catch (err: any) {
+    console.error('[gw-backend] PostgreSQL connection failed:', err?.message || err);
+  }
+
+  const redisOk = await ensureRedisConnected();
+  if (redisOk) {
+    console.log('[gw-backend] Upstash Redis connected (PONG)');
+  } else if (process.env.REDIS_URL) {
+    console.warn('[gw-backend] Upstash Redis unreachable — running with DB fallback');
+  } else {
+    console.log('[gw-backend] REDIS_URL not set — running without Redis cache');
+  }
+
+  initNotificationQueue();
+  initWebhookQueue();
+  startOutboxProcessor();
+
+  console.log(
+    `[gw-backend] Storage: ${(process.env.STORAGE_PROVIDER || 'local').toUpperCase()} | Email: ${
+      process.env.RESEND_API_KEY ? 'Resend' : 'Dev Console'
+    }`
+  );
+
+  server.listen(PORT, () => {
+    console.log(`[gw-backend] API + Socket.IO server listening on port ${PORT}`);
   });
-  socket.on('join:user', (userId: string) => {
-    if (userId) socket.join(`user:${userId}`);
+}
+
+async function shutdown(signal: string) {
+  console.log(`[gw-backend] Received ${signal}, shutting down gracefully...`);
+  stopOutboxProcessor();
+  server.close(async () => {
+    await closeWebhookQueue().catch(() => {});
+    await closeSocketAdapters().catch(() => {});
+    await prisma.$disconnect().catch(() => {});
+    const redis = getSharedRedisClient();
+    if (redis) await redis.quit().catch(() => {});
+    process.exit(0);
   });
-});
+}
 
-setSocketServer(io);
-initNotificationQueue();
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
 
-server.listen(PORT, () => {
-  console.log(`[gw-backend] API + Socket.IO server listening on port ${PORT}`);
-});
+startServer();

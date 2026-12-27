@@ -4,7 +4,7 @@ import {
   type PublicCollegeItem,
 } from '@/components/college-directory-section';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 30;
 
 async function getCollegesPageData(): Promise<{
   colleges: PublicCollegeItem[];
@@ -12,15 +12,11 @@ async function getCollegesPageData(): Promise<{
 }> {
   try {
     if (!API_BASE) return { colleges: [], collegesBanner: null };
-    const [colRes, ovRes] = await Promise.all([
-      fetch(`${API_BASE}/public/colleges`, { cache: 'no-store' }),
-      fetch(`${API_BASE}/public/overview`, { cache: 'no-store' }),
-    ]);
+    const colRes = await fetch(`${API_BASE}/public/colleges`, { next: { revalidate: 30 } });
     const colData = colRes.ok ? await colRes.json() : {};
-    const ovData = ovRes.ok ? await ovRes.json() : {};
     return {
       colleges: colData?.colleges || [],
-      collegesBanner: ovData?.aboutImages?.collegesBanner || null,
+      collegesBanner: colData?.collegesBanner || null,
     };
   } catch {
     return { colleges: [], collegesBanner: null };

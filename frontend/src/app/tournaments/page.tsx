@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Trophy, Search } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { Card } from '@/components/ui/primitives';
+import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { TournamentCard } from '@/components/tournament-card';
 
 const LEVEL_FILTERS = [
@@ -142,9 +143,7 @@ export default function TournamentsPage() {
         </Card>
 
         {loading ? (
-          <div className="py-12 text-center text-sm text-neutral-500 dark:text-neutral-300">
-            Loading tournaments...
-          </div>
+          <CardGridSkeleton cards={6} withHero={false} />
         ) : filtered.length === 0 ? (
           <Card className="py-12 text-center space-y-3">
             <p className="text-sm font-medium text-neutral-700 dark:text-neutral-200">
