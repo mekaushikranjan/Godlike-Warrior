@@ -79,6 +79,7 @@ export default function ApplyCampusAdminPage() {
     adminDesignation: 'Campus Esports Coordinator',
     adminOfficialEmail: '',
     adminPhone: '',
+    adminCourseEndMonth: '',
     acceptedCodeOfConduct: false,
     acceptedDataProtection: false,
     acceptedPlatformTerms: false,
@@ -114,6 +115,8 @@ export default function ApplyCampusAdminPage() {
           adminOfficialEmail:
             d.college.registrations?.[0]?.adminOfficialEmail || user.email || '',
           adminPhone: d.college.registrations?.[0]?.adminPhone || user.phone || '',
+          adminCourseEndMonth:
+            d.college.registrations?.[0]?.adminCourseEndMonth || d.college.adminCourseEndMonth || '',
           acceptedCodeOfConduct: Boolean(d.college.registrations?.[0]?.acceptedCodeOfConduct),
           acceptedDataProtection: Boolean(d.college.registrations?.[0]?.acceptedDataProtection),
           acceptedPlatformTerms: Boolean(d.college.registrations?.[0]?.acceptedPlatformTerms),
@@ -671,6 +674,17 @@ export default function ApplyCampusAdminPage() {
                       placeholder="name@college.ac.in"
                       value={form.adminOfficialEmail}
                       onChange={(e) => setForm({ ...form, adminOfficialEmail: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLASS}>Course End Month (Appointed Until — MM/YY) *</label>
+                    <Input
+                      required
+                      placeholder="MM/YY (e.g. 05/28)"
+                      pattern="^(0[1-9]|1[0-2])\/\d{2,4}$"
+                      title="Enter course completion month as MM/YY (e.g. 05/28)"
+                      value={form.adminCourseEndMonth}
+                      onChange={(e) => setForm({ ...form, adminCourseEndMonth: e.target.value })}
                     />
                   </div>
                   <div>

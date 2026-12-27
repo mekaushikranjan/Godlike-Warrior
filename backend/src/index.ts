@@ -7,6 +7,7 @@ import { initNotificationQueue } from './services/notifications.service';
 import { closeSocketAdapters, initializeSocketServer } from './realtime/socket-manager';
 import { closeWebhookQueue, initWebhookQueue, startWebhookRetryPoller, stopWebhookRetryPoller } from './webhooks/webhook-delivery.service';
 import { startOutboxProcessor, stopOutboxProcessor } from './events/event-processor';
+import { expireElapsedCollegeAdmins } from './services/college-tenure.service';
 
 const PORT = Number(process.env.PORT || 4000);
 const app = createApp();
@@ -37,6 +38,10 @@ async function startServer() {
   initWebhookQueue();
   startWebhookRetryPoller();
   startOutboxProcessor();
+  expireElapsedCollegeAdmins().catch(() => {});
+  setInterval(() => {
+    expireElapsedCollegeAdmins().catch(() => {});
+  }, 60 * 60 * 1000);
 
   console.log(
     `[gw-backend] Storage: ${(process.env.STORAGE_PROVIDER || 'local').toUpperCase()} | Email: ${

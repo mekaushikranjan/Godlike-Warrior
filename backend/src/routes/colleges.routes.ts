@@ -18,6 +18,7 @@ import { recordAuditLog } from '../lib/audit';
 import { readEncryptedFile, saveEncryptedFile } from '../services/storage.service';
 import { generateAuthorisationPdf } from '../services/pdf.service';
 import { dispatchNotification, notifyAllSuperAdmins } from '../services/notifications.service';
+import { expireElapsedCollegeAdmins, parseCourseEndMonth } from '../services/college-tenure.service';
 
 const router = Router();
 const ALLOWED_DOC_MIMES = new Set([
@@ -48,6 +49,7 @@ function slugify(input: string): string {
 
 // Search listed colleges that have no admin yet (PDF §2.2 step 3)
 router.get('/search-claimable', authenticate, async (req, res) => {
+  await expireElapsedCollegeAdmins().catch(() => {});
   const q = String(req.query.q || '').trim();
   const searchFilter = q
     ? {
@@ -122,6 +124,18 @@ router.post('/register', authenticate, async (req, res) => {
     });
   }
 
+  const parsedTenure = parseCourseEndMonth(data.adminCourseEndMonth);
+  if (data.submitNow && !parsedTenure) {
+    return res.status(400).json({
+      error: 'Valid course completion month (MM/YY) is required to appoint a Campus Admin.',
+    });
+  }
+  if (parsedTenure && parsedTenure.endDate <= new Date()) {
+    return res.status(400).json({
+      error: 'Course completion month (MM/YY) must be in the future.',
+    });
+  }
+
   const existingForUser = await prisma.college.findUnique({
     where: { adminUserId: req.user!.id },
   });
@@ -157,6 +171,8 @@ router.post('/register', authenticate, async (req, res) => {
       where: { id: existing.id },
       data: {
         adminUserId: req.user!.id,
+        adminCourseEndMonth: parsedTenure?.normalized ?? existing.adminCourseEndMonth,
+        adminAppointedUntil: parsedTenure?.endDate ?? existing.adminAppointedUntil,
         status: data.submitNow ? 'SUBMITTED' : 'DRAFT',
         ...(data.logoUrl ? { logoUrl: data.logoUrl } : {}),
         principalName: data.principalName,
@@ -252,6 +268,8 @@ router.post('/register', authenticate, async (req, res) => {
           status: data.submitNow ? 'SUBMITTED' : 'DRAFT',
           isPublicLive: false,
           adminUserId: req.user!.id,
+          adminCourseEndMonth: parsedTenure?.normalized ?? null,
+          adminAppointedUntil: parsedTenure?.endDate ?? null,
         },
       });
     }
@@ -267,6 +285,8 @@ router.post('/register', authenticate, async (req, res) => {
       adminDesignation: data.adminDesignation,
       adminOfficialEmail: data.adminOfficialEmail,
       adminPhone: data.adminPhone,
+      adminCourseEndMonth: parsedTenure?.normalized ?? null,
+      adminAppointedUntil: parsedTenure?.endDate ?? null,
       acceptedCodeOfConduct: data.acceptedCodeOfConduct,
       acceptedDataProtection: data.acceptedDataProtection,
       acceptedPlatformTerms: data.acceptedPlatformTerms,
@@ -638,22 +658,24 @@ router.post(
     const beforeStatus = college.status;
     const isApproved = parsed.data.status === 'APPROVED';
 
+    const latestReg = await prisma.collegeRegistration.findFirst({
+      where: { collegeId: college.id },
+      orderBy: { createdAt: 'desc' },
+    });
+
     const updated = await prisma.college.update({
       where: { id: college.id },
       data: {
         status: parsed.data.status,
         isPublicLive: isApproved,
+        adminCourseEndMonth: latestReg?.adminCourseEndMonth ?? college.adminCourseEndMonth,
+        adminAppointedUntil: latestReg?.adminAppointedUntil ?? college.adminAppointedUntil,
         authorisationValidUntil: parsed.data.authorisationValidUntil
           ? new Date(parsed.data.authorisationValidUntil)
           : isApproved
-          ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)
+          ? latestReg?.adminAppointedUntil || new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)
           : college.authorisationValidUntil,
       },
-    });
-
-    const latestReg = await prisma.collegeRegistration.findFirst({
-      where: { collegeId: college.id },
-      orderBy: { createdAt: 'desc' },
     });
     if (latestReg) {
       await prisma.collegeRegistration.update({

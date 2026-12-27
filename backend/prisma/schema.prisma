@@ -206,6 +206,8 @@ model College {
   status                 RegistrationStatus @default(DRAFT)
   isPublicLive           Boolean            @default(false)
   authorisationValidUntil DateTime?
+  adminCourseEndMonth    String?
+  adminAppointedUntil    DateTime?
   mergedIntoCollegeId    String?
   adminUserId            String?            @unique
   adminUser              User?              @relation("PrimaryCollegeAdmin", fields: [adminUserId], references: [id])
@@ -237,6 +239,8 @@ model CollegeRegistration {
   adminDesignation      String
   adminOfficialEmail    String
   adminPhone            String
+  adminCourseEndMonth   String?
+  adminAppointedUntil   DateTime?
   acceptedCodeOfConduct Boolean            @default(false)
   acceptedDataProtection Boolean           @default(false)
   acceptedPlatformTerms Boolean            @default(false)

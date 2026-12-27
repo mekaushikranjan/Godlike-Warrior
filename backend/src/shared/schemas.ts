@@ -53,6 +53,7 @@ export const collegeRegistrationSchema = z
     adminDesignation: z.string().trim().max(120).default(''),
     adminOfficialEmail: z.string().trim().default(''),
     adminPhone: z.string().trim().max(20).default(''),
+    adminCourseEndMonth: z.string().trim().max(10).optional().nullable(),
     acceptedCodeOfConduct: z.boolean().default(false),
     acceptedDataProtection: z.boolean().default(false),
     acceptedPlatformTerms: z.boolean().default(false),
