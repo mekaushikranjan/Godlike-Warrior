@@ -33,9 +33,13 @@ async function deliverNotification(payload: NotificationJobPayload) {
 
   if (payload.email) {
     if (resend) {
+      if (!process.env.EMAIL_FROM) {
+        console.error('[EMAIL-CONFIG-ERROR] EMAIL_FROM environment variable is required when RESEND_API_KEY is set');
+        return;
+      }
       try {
         const result = await resend.emails.send({
-          from: process.env.EMAIL_FROM || 'noreply@collegeesports.in',
+          from: process.env.EMAIL_FROM,
           to: payload.email,
           subject: payload.title,
           text: payload.message,
@@ -174,7 +178,7 @@ export async function notifySubscribersOfTournament(tournament: {
   });
   if (subscribers.length === 0) return;
 
-  const frontendBase = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '');
+  const frontendBase = (process.env.FRONTEND_URL || '').split(',')[0].trim().replace(/\/$/, '');
   const tournamentUrl = `${frontendBase}/tournaments/${tournament.id}`;
   const gameName = tournament.game?.name || 'Esports';
   const startLabel = tournament.startDate

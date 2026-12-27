@@ -3,9 +3,10 @@ import jwt from 'jsonwebtoken';
 import * as OTPAuth from 'otpauth';
 
 const getEncryptionKey = (): Buffer => {
-  const hex =
-    process.env.DOCUMENT_ENCRYPTION_KEY ||
-    '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+  const hex = process.env.DOCUMENT_ENCRYPTION_KEY;
+  if (!hex || hex.length !== 64) {
+    throw new Error('DOCUMENT_ENCRYPTION_KEY (64-char hex) environment variable is required');
+  }
   return Buffer.from(hex, 'hex');
 };
 
@@ -47,8 +48,13 @@ export interface JwtPayload {
   totpVerified: boolean;
 }
 
-const getJwtSecret = () =>
-  process.env.JWT_SECRET || 'dev-jwt-secret-change-in-production-32chars';
+const getJwtSecret = () => {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('JWT_SECRET environment variable is required');
+  }
+  return secret;
+};
 
 export function signAccessToken(payload: JwtPayload): string {
   return jwt.sign(payload, getJwtSecret(), { expiresIn: '12h' });

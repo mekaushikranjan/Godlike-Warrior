@@ -234,7 +234,7 @@ export default function ProfilePage() {
   const selectedGame = games.find((g) => g.id === gameForm.gameId);
   const roleChoices: string[] = Array.isArray(selectedGame?.inGameRoles)
     ? selectedGame.inGameRoles
-    : ['IGL', 'Assaulter', 'Support', 'Sniper'];
+    : [];
 
   const isUnder18Computed = (() => {
     if (!personalForm.dateOfBirth) return false;

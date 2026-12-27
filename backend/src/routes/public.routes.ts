@@ -536,7 +536,7 @@ router.post('/sponsors/apply', sponsorLimiter, async (req, res) => {
     include: { tournament: { select: { id: true, name: true } } },
   });
 
-  const frontendBase = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '');
+  const frontendBase = (process.env.FRONTEND_URL || '').split(',')[0].trim().replace(/\/$/, '');
   const trackerUrl = `${frontendBase}/sponsors/track/${application.trackingToken}`;
 
   await dispatchNotification({

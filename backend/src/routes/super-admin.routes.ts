@@ -97,7 +97,7 @@ router.post(
       ipAddress: req.ip,
     });
 
-    const frontendBase = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '');
+    const frontendBase = (process.env.FRONTEND_URL || '').split(',')[0].trim().replace(/\/$/, '');
     const trackerUrl = `${frontendBase}/sponsors/track/${updated.trackingToken}`;
     await dispatchNotification({
       email: updated.contactEmail,

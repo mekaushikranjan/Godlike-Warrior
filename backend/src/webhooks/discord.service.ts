@@ -26,8 +26,8 @@ export function isDiscordWebhookUrl(url: string): boolean {
 
 export function buildDiscordEmbedPayload(event: DomainEventEnvelope): Record<string, unknown> {
   const data = (event.data || {}) as Record<string, any>;
-  const frontendUrl = (process.env.FRONTEND_URL || 'https://godlikewarriors.in').split(',')[0].trim();
-  const tournamentUrl = data.tournamentId ? `${frontendUrl}/tournaments/${data.tournamentId}` : frontendUrl;
+  const frontendUrl = (process.env.FRONTEND_URL || '').split(',')[0].trim().replace(/\/$/, '');
+  const tournamentUrl = frontendUrl && data.tournamentId ? `${frontendUrl}/tournaments/${data.tournamentId}` : undefined;
 
   const fields: Array<{ name: string; value: string; inline?: boolean }> = [];
   if (data.gameName) fields.push({ name: 'Game', value: String(data.gameName), inline: true });
