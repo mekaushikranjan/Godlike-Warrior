@@ -25,13 +25,6 @@ const CORE_TEAM = [
     bio: 'Leads end-to-end league operations, seasonal execution, and operational readiness across every competition tier.',
   },
   {
-    key: 'teamSanjay',
-    name: 'Sanjoy Kumar Singh',
-    role: 'Operations & Leadership',
-    image: '/images/team/sanjoy.png',
-    bio: 'Guides organizational governance, institutional partnerships, and long-term operational stability.',
-  },
-  {
     key: 'teamKrishna',
     name: 'Krishna',
     role: 'Face & Voice of Indian Esports',
