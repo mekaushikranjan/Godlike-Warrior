@@ -46,6 +46,7 @@ export interface JwtPayload {
   sub: string;
   role: string;
   totpVerified: boolean;
+  tokenVersion?: number;
 }
 
 const getJwtSecret = () => {

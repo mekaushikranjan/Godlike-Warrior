@@ -115,6 +115,7 @@ router.post('/otp/verify', strictOtpLimiter, async (req, res) => {
     sub: user.id,
     role: user.role,
     totpVerified: !user.totpEnabled,
+    tokenVersion: user.tokenVersion,
   });
 
   return res.json({
@@ -160,6 +161,7 @@ router.post('/signup', async (req, res) => {
     sub: user.id,
     role: user.role,
     totpVerified: true,
+    tokenVersion: user.tokenVersion,
   });
 
   return res.status(201).json({
@@ -179,11 +181,32 @@ router.post('/recover-password', async (req, res) => {
     return res.status(400).json({ error: 'Valid email address is required.' });
   }
   const user = await prisma.user.findUnique({ where: { email } });
-  if (user) {
+  if (user && user.isActive && !user.isSuspended) {
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    await prisma.$transaction([
+      prisma.passwordResetToken.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: new Date() },
+      }),
+      prisma.passwordResetToken.create({
+        data: { userId: user.id, tokenHash, expiresAt },
+      }),
+    ]);
+
+    const frontendBase = (process.env.FRONTEND_URL || '').split(',')[0].trim().replace(/\/$/, '');
+    const resetLink = frontendBase ? `${frontendBase}/reset-password?token=${rawToken}` : rawToken;
+
     await dispatchNotification({
       email,
-      title: 'Godlike Warriors Password Recovery',
-      message: 'A password recovery request was received for your Godlike Warriors account.',
+      title: 'GodLike Warriors Password Recovery',
+      message: [
+        'A password recovery request was received for your GodLike Warriors account.',
+        'This single-use reset link/token expires in 15 minutes:',
+        resetLink,
+      ].join('\n\n'),
       category: 'SECURITY',
     });
   }
@@ -191,6 +214,55 @@ router.post('/recover-password', async (req, res) => {
     sent: true,
     message: 'If an account matches that email, recovery instructions have been sent.',
   });
+});
+
+router.post('/reset-password', async (req, res) => {
+  const rawToken = String(req.body?.token || '').trim();
+  const newPassword = String(req.body?.newPassword || '');
+  if (!rawToken || newPassword.length < 8) {
+    return res.status(400).json({ error: 'Valid reset token and newPassword (min 8 chars) are required.' });
+  }
+
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const record = await prisma.passwordResetToken.findUnique({
+    where: { tokenHash },
+  });
+
+  if (!record || record.usedAt || record.expiresAt <= new Date()) {
+    return res.status(400).json({ error: 'Invalid or expired password reset token.' });
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 12);
+  const consumed = await prisma.$transaction(async (tx) => {
+    const updated = await tx.passwordResetToken.updateMany({
+      where: { id: record.id, usedAt: null, expiresAt: { gt: new Date() } },
+      data: { usedAt: new Date() },
+    });
+    if (updated.count === 0) return false;
+
+    await tx.user.update({
+      where: { id: record.userId },
+      data: {
+        passwordHash,
+        tokenVersion: { increment: 1 },
+      },
+    });
+    return true;
+  });
+
+  if (!consumed) {
+    return res.status(400).json({ error: 'Reset token has already been used or expired.' });
+  }
+
+  await recordAuditLog({
+    actorUserId: record.userId,
+    action: 'PASSWORD_RESET_COMPLETED',
+    entityType: 'User',
+    entityId: record.userId,
+    ipAddress: req.ip,
+  });
+
+  return res.json({ reset: true, message: 'Password updated. All previous sessions have been invalidated.' });
 });
 
 router.post('/login', async (req, res) => {
@@ -249,6 +321,7 @@ router.post('/login', async (req, res) => {
     sub: user.id,
     role: user.role,
     totpVerified,
+    tokenVersion: user.tokenVersion,
   });
 
   return res.json({
@@ -297,17 +370,57 @@ router.post('/totp/setup', authenticate, async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
   if (!user) return res.status(404).json({ error: 'User not found' });
 
+  // Step-up authentication required when re-enrolling an existing active 2FA secret
+  if (user.totpEnabled && user.totpSecretEncrypted) {
+    const currentCode = String(req.body?.currentTotpCode || '');
+    if (!/^\d{6}$/.test(currentCode)) {
+      return res.status(403).json({
+        error: 'Current 6-digit TOTP code is required to re-enroll 2FA.',
+        code: 'STEP_UP_TOTP_REQUIRED',
+      });
+    }
+    const valid = verifyTotpCode(decryptText(user.totpSecretEncrypted), currentCode);
+    if (!valid) {
+      return res.status(401).json({ error: 'Invalid current TOTP code.' });
+    }
+  }
+
   const { base32, otpauthUrl } = createTotpSecret(user.email || user.phone || user.name);
-  await prisma.user.update({
+  const updatedUser = await prisma.user.update({
     where: { id: user.id },
-    data: { totpSecretEncrypted: encryptText(base32) },
+    data: {
+      totpSecretEncrypted: encryptText(base32),
+      totpEnabled: false,
+      ...(user.totpEnabled ? { tokenVersion: { increment: 1 } } : {}),
+    },
   });
+
+  if (user.totpEnabled) {
+    await recordAuditLog({
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'TOTP_REENROLLED',
+      entityType: 'User',
+      entityId: user.id,
+      ipAddress: req.ip,
+    });
+  }
+
+  const freshToken = user.totpEnabled
+    ? signAccessToken({
+        sub: updatedUser.id,
+        role: updatedUser.role,
+        totpVerified: false,
+        tokenVersion: updatedUser.tokenVersion,
+      })
+    : undefined;
 
   const qrCodeDataUrl = await QRCode.toDataURL(otpauthUrl);
   return res.json({
     secret: base32,
     otpauthUrl,
     qrCodeDataUrl,
+    ...(freshToken ? { token: freshToken } : {}),
   });
 });
 
@@ -343,6 +456,7 @@ router.post('/totp/verify', authenticate, async (req, res) => {
     sub: user.id,
     role: user.role,
     totpVerified: true,
+    tokenVersion: user.tokenVersion,
   });
 
   return res.json({ totpEnabled: true, token });
@@ -396,6 +510,7 @@ router.post('/neon-session', async (req, res) => {
       sub: user.id,
       role: user.role,
       totpVerified: !user.totpEnabled,
+      tokenVersion: user.tokenVersion,
     });
 
     return res.json({
@@ -532,6 +647,7 @@ router.post('/firebase', async (req, res) => {
       sub: user.id,
       role: user.role,
       totpVerified,
+      tokenVersion: user.tokenVersion,
     });
 
     return res.status(isNewUser ? 201 : 200).json({

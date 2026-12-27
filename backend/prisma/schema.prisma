@@ -129,6 +129,7 @@ model User {
   suspendedReason     String?
   totpEnabled         Boolean   @default(false)
   totpSecretEncrypted String?
+  tokenVersion        Int       @default(0)
   lastLoginAt         DateTime?
   lastAccessReviewAt  DateTime?
   displayName         String?
@@ -161,6 +162,7 @@ model User {
   scoreProposals      ScoreCorrectionRequest[] @relation("ProposedCorrections")
   scoreApprovals      ScoreCorrectionRequest[] @relation("ApprovedCorrections")
   webhookEndpoints    WebhookEndpoint[]
+  passwordResetTokens PasswordResetToken[]
   disputesRaised      Dispute[] @relation("RaisedDisputes")
   disputesRuled       Dispute[] @relation("RuledDisputes")
   announcements       Announcement[]
@@ -860,6 +862,18 @@ model NewsletterSubscriber {
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, expiresAt])
 }
 
 enum OutboxEventStatus {

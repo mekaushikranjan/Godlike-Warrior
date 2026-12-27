@@ -49,6 +49,11 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     if (!user || !user.isActive || user.isSuspended) {
       return res.status(403).json({ error: 'Account inactive or suspended' });
     }
+    if (
+      (decoded.tokenVersion ?? 0) !== user.tokenVersion
+    ) {
+      return res.status(401).json({ error: 'Session invalidated. Please sign in again.' });
+    }
 
     const basePermissions = DEFAULT_ROLE_PERMISSIONS[user.role as RoleKey] || [];
     const mergedPermissions = Array.from(
