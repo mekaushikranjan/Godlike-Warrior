@@ -85,6 +85,56 @@ export async function scheduleDeliveryJob(deliveryId: string, delayMs = 0) {
       );
     });
   }
+  // When BullMQ is disabled and delayMs > 0, nextRetryAt is persisted in PostgreSQL
+  // and picked up reliably by startWebhookRetryPoller().
+}
+
+let retryPoller: NodeJS.Timeout | null = null;
+let pollingRetries = false;
+
+export async function processDueWebhookRetries() {
+  if (pollingRetries) return;
+  pollingRetries = true;
+  try {
+    const due = await prisma.webhookDelivery.findMany({
+      where: {
+        status: 'RETRYING',
+        nextRetryAt: { lte: new Date() },
+      },
+      orderBy: { nextRetryAt: 'asc' },
+      take: 20,
+      select: { id: true },
+    });
+    for (const d of due) {
+      const claimed = await prisma.webhookDelivery.updateMany({
+        where: { id: d.id, status: 'RETRYING' },
+        data: { status: 'PENDING' },
+      });
+      if (claimed.count > 0) {
+        await scheduleDeliveryJob(d.id, 0);
+      }
+    }
+  } catch (err) {
+    if (process.env.NODE_ENV !== 'test') {
+      console.warn('[gw-webhooks] retry poller error:', (err as any)?.message || err);
+    }
+  } finally {
+    pollingRetries = false;
+  }
+}
+
+export function startWebhookRetryPoller(intervalMs = 15000) {
+  if (retryPoller) return;
+  retryPoller = setInterval(() => {
+    processDueWebhookRetries().catch(() => {});
+  }, intervalMs);
+}
+
+export function stopWebhookRetryPoller() {
+  if (retryPoller) {
+    clearInterval(retryPoller);
+    retryPoller = null;
+  }
 }
 
 export async function enqueueWebhookDeliveriesForEvent(event: DomainEventEnvelope) {

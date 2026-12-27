@@ -781,9 +781,9 @@ router.post('/matches/:matchId/score', authenticate, requireAdminTotp, async (re
     include: { tournament: true },
   });
   if (!match) return res.status(404).json({ error: 'Match not found' });
-  if (match.status === 'LOCKED') {
+  if (match.status === 'LOCKED' || match.status === 'COMPLETED') {
     return res.status(409).json({
-      error: 'Score is locked. Locked scores require a Four-Eyes correction request approved by a second Super Admin.',
+      error: 'Completed or locked scores cannot be edited directly. Submit a Four-Eyes correction request.',
     });
   }
 
@@ -933,8 +933,8 @@ router.post(
       winnerTeamId: proposal.match.winnerTeamId,
     };
 
-    const [updatedProposal, updatedMatch] = await prisma.$transaction([
-      prisma.scoreCorrectionRequest.update({
+    const { updatedProposal, updatedMatch } = await prisma.$transaction(async (tx) => {
+      const savedProposal = await tx.scoreCorrectionRequest.update({
         where: { id: proposal.id },
         data: {
           status: 'APPROVED',
@@ -942,16 +942,35 @@ router.post(
           decisionNote,
           resolvedAt: new Date(),
         },
-      }),
-      prisma.match.update({
+      });
+      const savedMatch = await tx.match.update({
         where: { id: proposal.matchId },
         data: {
           teamAScore: proposal.proposedTeamAScore,
           teamBScore: proposal.proposedTeamBScore,
           winnerTeamId: proposal.proposedWinnerTeamId,
         },
-      }),
-    ]);
+      });
+      await syncAfterMatchVerifiedTx(tx, savedMatch.id);
+      await recordOutboxEventTx(tx, {
+        eventType: 'match.result_corrected',
+        entityType: 'Match',
+        entityId: savedMatch.id,
+        correlationId: (req as any).requestId || null,
+        payload: {
+          tournamentId: savedMatch.tournamentId,
+          matchId: savedMatch.id,
+          groupId: savedMatch.groupId,
+          teamAScore: savedMatch.teamAScore,
+          teamBScore: savedMatch.teamBScore,
+          winnerTeamId: savedMatch.winnerTeamId,
+        },
+      });
+      return { updatedProposal: savedProposal, updatedMatch: savedMatch };
+    });
+
+    triggerOutboxDrain();
+    cacheDelPrefix('pub:').catch(() => {});
 
     await recordAuditLog({
       actorUserId: req.user!.id,
@@ -998,11 +1017,36 @@ router.post(
     const { matchId, summary } = req.body;
     if (!matchId || !summary) return res.status(400).json({ error: 'matchId and summary required' });
 
+    const match = await prisma.match.findUnique({
+      where: { id: String(matchId) },
+      include: {
+        tournament: { select: { id: true, hostCollegeId: true } },
+        teamA: { select: { collegeId: true } },
+        teamB: { select: { collegeId: true } },
+      },
+    });
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+
+    const isSuper = req.user!.role === 'SUPER_ADMIN';
+    if (!isSuper) {
+      const userCollegeId = req.user!.collegeId;
+      const belongsToCollege =
+        Boolean(userCollegeId) &&
+        (match.tournament.hostCollegeId === userCollegeId ||
+          match.teamA?.collegeId === userCollegeId ||
+          match.teamB?.collegeId === userCollegeId);
+      if (!belongsToCollege) {
+        return res.status(403).json({
+          error: 'Forbidden: you can only raise disputes for matches involving your college.',
+        });
+      }
+    }
+
     const dispute = await prisma.dispute.create({
       data: {
-        matchId,
+        matchId: match.id,
         raisedByUserId: req.user!.id,
-        collegeId: req.user!.collegeId || 'SUPER_ADMIN',
+        collegeId: req.user!.collegeId || match.tournament.hostCollegeId || 'SUPER_ADMIN',
         summary,
       },
     });

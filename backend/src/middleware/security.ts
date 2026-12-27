@@ -11,7 +11,10 @@ declare global {
 }
 
 // Local bounded fallback when REDIS_URL is not configured
-const localIdempotencyStore = new Map<string, { status: number; body: any; expiresAt: number }>();
+const localIdempotencyStore = new Map<
+  string,
+  { inProgress?: boolean; status?: number; body?: any; expiresAt: number }
+>();
 
 export function attachRequestId(req: Request, res: Response, next: NextFunction) {
   const incoming = req.headers['x-request-id'];
@@ -25,7 +28,8 @@ export function attachRequestId(req: Request, res: Response, next: NextFunction)
 }
 
 /**
- * Prevents duplicate writes on retries / double-clicks when an Idempotency-Key header is sent.
+ * Prevents duplicate writes on retries / concurrent double-clicks when Idempotency-Key is sent.
+ * Uses atomic Redis SET NX reservation before executing the handler.
  */
 export async function idempotencyMiddleware(req: Request, res: Response, next: NextFunction) {
   if (!['POST', 'PUT', 'PATCH'].includes(req.method)) {
@@ -40,35 +44,79 @@ export async function idempotencyMiddleware(req: Request, res: Response, next: N
   const cacheKey = `idem:${actor}:${req.method}:${req.originalUrl}:${rawKey.trim().slice(0, 128)}`;
   const redis = getSharedRedisClient();
 
+  let reservedInRedis = false;
+
   if (redis) {
     try {
-      const hit = await redis.get(cacheKey);
-      if (hit) {
-        const parsed = JSON.parse(hit);
-        return res.status(parsed.status).json(parsed.body);
+      const reserved = await redis.set(
+        cacheKey,
+        JSON.stringify({ inProgress: true }),
+        'EX',
+        30,
+        'NX'
+      );
+      if (reserved === 'OK') {
+        reservedInRedis = true;
+      } else {
+        const hit = await redis.get(cacheKey);
+        if (hit) {
+          const parsed = JSON.parse(hit);
+          if (parsed.inProgress) {
+            return res.status(409).json({
+              error: 'Request with this Idempotency-Key is already in progress.',
+            });
+          }
+          return res.status(parsed.status).json(parsed.body);
+        }
       }
     } catch {
-      // Fallback to local store
-    }
-  } else {
-    const localHit = localIdempotencyStore.get(cacheKey);
-    if (localHit && localHit.expiresAt > Date.now()) {
-      return res.status(localHit.status).json(localHit.body);
+      // Fallback to local store if Redis is unreachable
     }
   }
+
+  if (!reservedInRedis) {
+    const now = Date.now();
+    const localHit = localIdempotencyStore.get(cacheKey);
+    if (localHit && localHit.expiresAt > now) {
+      if (localHit.inProgress) {
+        return res.status(409).json({
+          error: 'Request with this Idempotency-Key is already in progress.',
+        });
+      }
+      return res.status(localHit.status!).json(localHit.body);
+    }
+    if (localIdempotencyStore.size > 1000) {
+      localIdempotencyStore.clear();
+    }
+    localIdempotencyStore.set(cacheKey, {
+      inProgress: true,
+      expiresAt: now + 30 * 1000,
+    });
+  }
+
+  const releaseOnError = () => {
+    if (reservedInRedis && redis) {
+      redis.del(cacheKey).catch(() => {});
+    } else {
+      localIdempotencyStore.delete(cacheKey);
+    }
+  };
+
+  res.on('close', () => {
+    if (!res.writableEnded) releaseOnError();
+  });
 
   const origJson = res.json.bind(res);
   res.json = ((body: any) => {
     if (res.statusCode < 500) {
       const record = { status: res.statusCode, body, expiresAt: Date.now() + 10 * 60 * 1000 };
-      if (redis) {
+      if (reservedInRedis && redis) {
         redis.set(cacheKey, JSON.stringify(record), 'EX', 600).catch(() => {});
       } else {
-        if (localIdempotencyStore.size > 1000) {
-          localIdempotencyStore.clear();
-        }
         localIdempotencyStore.set(cacheKey, record);
       }
+    } else {
+      releaseOnError();
     }
     return origJson(body);
   }) as any;

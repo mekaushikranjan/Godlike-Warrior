@@ -146,8 +146,12 @@ export async function generateKnockoutBracketTx(
       data: { nextWinnerMatchId: grandFinal.id, nextWinnerSlot: 'A' },
     });
 
-    // Build simplified Losers Bracket feeding from Winners R1 & later rounds into Losers Final -> Grand Final B
-    const losersRoundsCount = Math.max(1, (totalWinnerRounds - 1) * 2);
+    // Build exact Losers Bracket for 4, 8, 16, 32+ teams:
+    // L = 2 * (W - 1) rounds.
+    // LB R1 receives WB R1 losers (2-to-1).
+    // Even LB rounds (2, 4, 6...) are drop-down rounds: LB R(2k-1) winners -> slot A, WB R(k+1) losers -> slot B (cross-seeded).
+    // Odd LB rounds > 1 (3, 5, 7...) are consolidation rounds: LB R(2k) winners -> 2-to-1 into LB R(2k+1) slots A & B.
+    const losersRoundsCount = (totalWinnerRounds - 1) * 2;
     const losersRounds: Array<Array<{ id: string }>> = [];
     for (let lr = 1; lr <= losersRoundsCount; lr++) {
       const count = Math.max(1, Math.floor(size / Math.pow(2, Math.ceil(lr / 2) + 1)));
@@ -170,13 +174,14 @@ export async function generateKnockoutBracketTx(
       losersRounds.push(arr);
     }
 
-    // Link Losers Bracket rounds sequentially
+    // 1. Link LB rounds sequentially
     for (let lr = 0; lr < losersRounds.length - 1; lr++) {
       const cur = losersRounds[lr];
       const nxt = losersRounds[lr + 1];
+      const isDropDownNext = cur.length === nxt.length;
       for (let i = 0; i < cur.length; i++) {
-        const target = nxt[Math.min(nxt.length - 1, Math.floor(i / (cur.length === nxt.length ? 1 : 2)))];
-        const slot = cur.length === nxt.length ? 'A' : i % 2 === 0 ? 'A' : 'B';
+        const target = isDropDownNext ? nxt[i] : nxt[Math.floor(i / 2)];
+        const slot = isDropDownNext ? 'A' : i % 2 === 0 ? 'A' : 'B';
         await tx.match.update({
           where: { id: cur[i].id },
           data: { nextWinnerMatchId: target.id, nextWinnerSlot: slot },
@@ -184,28 +189,38 @@ export async function generateKnockoutBracketTx(
       }
     }
 
-    // Link Losers Final -> Grand Final B
+    // 2. Link Losers Final -> Grand Final B
     const losersFinal = losersRounds[losersRounds.length - 1][0];
     await tx.match.update({
       where: { id: losersFinal.id },
       data: { nextWinnerMatchId: grandFinal.id, nextWinnerSlot: 'B' },
     });
 
-    // Drop Winners R1 losers into LB R1, and Winners Final loser into Losers Final B
+    // 3. Link WB R1 losers -> LB R1 (2-to-1)
     const wr1 = winnerRounds[0];
     const lb1 = losersRounds[0];
     for (let i = 0; i < wr1.length; i++) {
-      const target = lb1[Math.min(lb1.length - 1, Math.floor(i / 2))];
+      const target = lb1[Math.floor(i / 2)];
       await tx.match.update({
         where: { id: wr1[i].id },
         data: { nextLoserMatchId: target.id, nextLoserSlot: i % 2 === 0 ? 'A' : 'B' },
       });
     }
-    if (winnersFinal && losersRounds.length >= 1) {
-      await tx.match.update({
-        where: { id: winnersFinal.id },
-        data: { nextLoserMatchId: losersFinal.id, nextLoserSlot: 'B' },
-      });
+
+    // 4. Link intermediate & final WB rounds (wbIdx = 1 .. W-1) -> even LB rounds (lbIdx = 2*wbIdx - 1) slot B (reversed order to avoid early rematches)
+    for (let wbIdx = 1; wbIdx < totalWinnerRounds; wbIdx++) {
+      const wbRound = winnerRounds[wbIdx];
+      const lbDropIdx = 2 * wbIdx - 1;
+      const lbTargetRound = losersRounds[lbDropIdx];
+      if (!lbTargetRound) continue;
+      for (let i = 0; i < wbRound.length; i++) {
+        const targetIdx = lbTargetRound.length - 1 - i;
+        const target = lbTargetRound[Math.max(0, Math.min(lbTargetRound.length - 1, targetIdx))];
+        await tx.match.update({
+          where: { id: wbRound[i].id },
+          data: { nextLoserMatchId: target.id, nextLoserSlot: 'B' },
+        });
+      }
     }
     extraMatchesCount += 1 + losersRounds.reduce((acc, r) => acc + r.length, 0);
   }

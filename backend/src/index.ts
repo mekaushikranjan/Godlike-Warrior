@@ -5,7 +5,7 @@ import { prisma } from './lib/prisma';
 import { ensureRedisConnected, getSharedRedisClient } from './lib/cache';
 import { initNotificationQueue } from './services/notifications.service';
 import { closeSocketAdapters, initializeSocketServer } from './realtime/socket-manager';
-import { closeWebhookQueue, initWebhookQueue } from './webhooks/webhook-delivery.service';
+import { closeWebhookQueue, initWebhookQueue, startWebhookRetryPoller, stopWebhookRetryPoller } from './webhooks/webhook-delivery.service';
 import { startOutboxProcessor, stopOutboxProcessor } from './events/event-processor';
 
 const PORT = Number(process.env.PORT || 4000);
@@ -20,7 +20,8 @@ async function startServer() {
     await prisma.$queryRaw`SELECT 1`;
     console.log('[gw-backend] PostgreSQL (Neon) connected');
   } catch (err: any) {
-    console.error('[gw-backend] PostgreSQL connection failed:', err?.message || err);
+    console.error('[gw-backend] FATAL: PostgreSQL connection failed:', err?.message || err);
+    process.exit(1);
   }
 
   const redisOk = await ensureRedisConnected();
@@ -34,6 +35,7 @@ async function startServer() {
 
   initNotificationQueue();
   initWebhookQueue();
+  startWebhookRetryPoller();
   startOutboxProcessor();
 
   console.log(
@@ -50,6 +52,7 @@ async function startServer() {
 async function shutdown(signal: string) {
   console.log(`[gw-backend] Received ${signal}, shutting down gracefully...`);
   stopOutboxProcessor();
+  stopWebhookRetryPoller();
   server.close(async () => {
     await closeWebhookQueue().catch(() => {});
     await closeSocketAdapters().catch(() => {});
