@@ -75,6 +75,7 @@ export default function SuperAdminTournamentDetailPage() {
         level: t.level || 'NATIONAL',
         type: t.type || 'OPEN',
         format: t.format || 'SINGLE_ELIMINATION',
+        matchMode: t.matchMode || 'HEAD_TO_HEAD',
         venueOrOnline: t.venueOrOnline || 'ONLINE',
         city: t.city || '',
         state: t.state || '',
@@ -131,6 +132,7 @@ export default function SuperAdminTournamentDetailPage() {
           level: form.level,
           type: form.type,
           format: form.format,
+          matchMode: form.matchMode,
           venueOrOnline: form.venueOrOnline,
           city: form.city || null,
           state: form.state || null,
@@ -406,6 +408,30 @@ export default function SuperAdminTournamentDetailPage() {
               <Select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
                 <option value="OPEN">OPEN (Open for All)</option>
                 <option value="PIPELINE">PIPELINE (College Circuit)</option>
+              </Select>
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Match Mode</label>
+              <Select
+                value={form.matchMode}
+                onChange={(e) => setForm({ ...form, matchMode: e.target.value })}
+              >
+                <option value="HEAD_TO_HEAD">Head To Head</option>
+                <option value="MULTI_TEAM">Multi Team (Lobby / Battle Royale)</option>
+              </Select>
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Format</label>
+              <Select
+                value={form.format}
+                onChange={(e) => setForm({ ...form, format: e.target.value })}
+              >
+                <option value="SINGLE_ELIMINATION">Single Elimination</option>
+                <option value="DOUBLE_ELIMINATION">Double Elimination</option>
+                <option value="GROUP_STAGE">Group Stage</option>
+                <option value="GROUP_STAGE_FINALS">Group Stage + Finals</option>
+                <option value="ROUND_ROBIN">Round Robin</option>
+                <option value="LOBBY_POINTS">Lobby Points</option>
               </Select>
             </div>
             <div>
