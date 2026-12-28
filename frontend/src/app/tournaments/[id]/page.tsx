@@ -593,58 +593,6 @@ export default function TournamentDetailPage() {
                             </span>
                           </div>
                         )}
-                        {igPosts.length > 0 && (
-                          <div className="space-y-3">
-                            <div className="text-[10px] font-bold uppercase tracking-widest text-neutral-500">
-                              Official Highlights ({igPosts.length})
-                            </div>
-                            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                              {igPosts.map((rawItem: any, idx) => {
-                                const url = typeof rawItem === 'string' ? rawItem : rawItem?.url;
-                                const imageUrl = typeof rawItem === 'object' ? rawItem?.imageUrl : null;
-                                const match = typeof url === 'string' ? url.match(/instagram\.com\/(?:p|reel)\/([^/?#]+)/i) : null;
-                                const embedUrl = match ? `https://www.instagram.com/p/${match[1]}/embed/` : null;
-
-                                return (
-                                  <div
-                                    key={url || idx}
-                                    className="flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950"
-                                  >
-                                    {imageUrl ? (
-                                      <img
-                                        src={imageUrl}
-                                        alt={`Highlight #${idx + 1}`}
-                                        className="aspect-square w-full object-cover"
-                                        loading="lazy"
-                                      />
-                                    ) : embedUrl ? (
-                                      <iframe
-                                        src={embedUrl}
-                                        title={`Official Highlight #${idx + 1}`}
-                                        className="h-[420px] w-full border-0 bg-white dark:bg-neutral-950"
-                                        loading="lazy"
-                                        allowFullScreen
-                                      />
-                                    ) : null}
-                                    {url && (
-                                      <a
-                                        href={url}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="flex items-center justify-between border-t border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700 transition hover:text-[#c6a15b] dark:border-neutral-800 dark:text-neutral-300"
-                                      >
-                                        <span>Highlight #{idx + 1}</span>
-                                        <span className="inline-flex items-center gap-1 text-[11px] text-[#c6a15b]">
-                                          Instagram <ExternalLink className="h-3 w-3" />
-                                        </span>
-                                      </a>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
                       </div>
                     );
                   }
@@ -751,6 +699,69 @@ export default function TournamentDetailPage() {
               </Card>
               )}
             </div>
+
+            {activeTab === 'OVERVIEW' &&
+              Array.isArray(tournament.eligibilityRules?.instagramPosts) &&
+              tournament.eligibilityRules.instagramPosts.length > 0 && (
+                <Card className="space-y-4 p-5">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-widest text-neutral-500">
+                      Media &amp; Socials
+                    </div>
+                    <h3 className="font-display text-xl font-black uppercase">
+                      Official Highlights ({tournament.eligibilityRules.instagramPosts.length})
+                    </h3>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {tournament.eligibilityRules.instagramPosts.map((rawItem: any, idx: number) => {
+                      const url = typeof rawItem === 'string' ? rawItem : rawItem?.url;
+                      const imageUrl = typeof rawItem === 'object' ? rawItem?.imageUrl : null;
+                      const match =
+                        typeof url === 'string'
+                          ? url.match(/instagram\.com\/(?:p|reel)\/([^/?#]+)/i)
+                          : null;
+                      const embedUrl = match ? `https://www.instagram.com/p/${match[1]}/embed/` : null;
+
+                      return (
+                        <div
+                          key={url || idx}
+                          className="flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950"
+                        >
+                          {imageUrl ? (
+                            <img
+                              src={imageUrl}
+                              alt={`Highlight #${idx + 1}`}
+                              className="aspect-square w-full object-cover"
+                              loading="lazy"
+                            />
+                          ) : embedUrl ? (
+                            <iframe
+                              src={embedUrl}
+                              title={`Official Highlight #${idx + 1}`}
+                              className="h-[420px] w-full border-0 bg-white dark:bg-neutral-950"
+                              loading="lazy"
+                              allowFullScreen
+                            />
+                          ) : null}
+                          {url && (
+                            <a
+                              href={url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="flex items-center justify-between border-t border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700 transition hover:text-[#c6a15b] dark:border-neutral-800 dark:text-neutral-300"
+                            >
+                              <span>Highlight #{idx + 1}</span>
+                              <span className="inline-flex items-center gap-1 text-[11px] text-[#c6a15b]">
+                                Instagram <ExternalLink className="h-3 w-3" />
+                              </span>
+                            </a>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Card>
+              )}
               </>
             )}
           </div>
