@@ -465,7 +465,11 @@ export default function TournamentDetailPage() {
 
             {activeTab === 'BRACKETS' && (
               <Card className="p-6">
-                <KnockoutBracket matches={bracketMatches} />
+                <KnockoutBracket
+                  matches={bracketMatches}
+                  stages={stages}
+                  championName={tournament.prizes?.champions || null}
+                />
               </Card>
             )}
 
