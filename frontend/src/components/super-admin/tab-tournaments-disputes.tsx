@@ -9,9 +9,11 @@ import {
   Image as ImageIcon,
   Layers,
   Lock,
+  Pencil,
   Plus,
   PlusCircle,
   ShieldAlert,
+  Trash2,
   Trophy,
   Upload,
 } from 'lucide-react';
@@ -49,6 +51,10 @@ export function TournamentsTab({
 }) {
   const [showCreateTournament, setShowCreateTournament] = useState(false);
   const [openStagesTournamentId, setOpenStagesTournamentId] = useState<string | null>(null);
+  const [editingTournamentId, setEditingTournamentId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState<any>(null);
+  const [newHighlightUrl, setNewHighlightUrl] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
   const [levelFilter, setLevelFilter] = useState('ALL');
   const [builderStep, setBuilderStep] = useState(1);
   const [createForm, setCreateForm] = useState({
@@ -241,6 +247,94 @@ export function TournamentsTab({
       await onReload();
     } catch (e: any) {
       onNotify(null, e.message);
+    }
+  }
+
+  function openEditTournament(t: any) {
+    if (editingTournamentId === t.id) {
+      setEditingTournamentId(null);
+      setEditForm(null);
+      return;
+    }
+    const prizes = (t.prizes && typeof t.prizes === 'object' ? t.prizes : {}) as Record<string, any>;
+    const elig = (t.eligibilityRules && typeof t.eligibilityRules === 'object'
+      ? t.eligibilityRules
+      : {}) as Record<string, any>;
+    setEditingTournamentId(t.id);
+    setNewHighlightUrl('');
+    setEditForm({
+      name: t.name || '',
+      status: t.status || 'UPCOMING',
+      level: t.level || 'NATIONAL',
+      type: t.type || 'OPEN',
+      format: t.format || 'SINGLE_ELIMINATION',
+      venueOrOnline: t.venueOrOnline || 'ONLINE',
+      city: t.city || '',
+      state: t.state || '',
+      maxSlots: t.maxSlots ?? 64,
+      capPerCollege: t.capPerCollege ?? 2,
+      sponsorOpen: Boolean(t.sponsorOpen),
+      prizePool: prizes.pool || '',
+      prizeSummary: prizes.summary || '',
+      champions: prizes.champions || '',
+      runnersUp: prizes.runnersUp || '',
+      qualifiedTeamsText: Array.isArray(prizes.qualifiedTeams)
+        ? prizes.qualifiedTeams.join(', ')
+        : '',
+      organizer: elig.organizer || '',
+      instagramPosts: Array.isArray(elig.instagramPosts) ? [...elig.instagramPosts] : [],
+      rawPrizes: prizes,
+      rawEligibility: elig,
+    });
+  }
+
+  async function saveTournamentEdit(tournamentId: string) {
+    if (!editForm) return;
+    onNotify(null, null);
+    setSavingEdit(true);
+    try {
+      const qualifiedTeams = String(editForm.qualifiedTeamsText || '')
+        .split(',')
+        .map((s: string) => s.trim())
+        .filter(Boolean);
+
+      await apiFetch(`/tournaments/${tournamentId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: editForm.name,
+          status: editForm.status,
+          level: editForm.level,
+          type: editForm.type,
+          format: editForm.format,
+          venueOrOnline: editForm.venueOrOnline,
+          city: editForm.city || null,
+          state: editForm.state || null,
+          maxSlots: Number(editForm.maxSlots),
+          capPerCollege: Number(editForm.capPerCollege),
+          sponsorOpen: Boolean(editForm.sponsorOpen),
+          prizes: {
+            ...editForm.rawPrizes,
+            ...(editForm.prizePool ? { pool: editForm.prizePool } : { pool: undefined }),
+            ...(editForm.prizeSummary ? { summary: editForm.prizeSummary } : { summary: undefined }),
+            ...(editForm.champions ? { champions: editForm.champions } : { champions: undefined }),
+            ...(editForm.runnersUp ? { runnersUp: editForm.runnersUp } : { runnersUp: undefined }),
+            ...(qualifiedTeams.length > 0 ? { qualifiedTeams } : { qualifiedTeams: undefined }),
+          },
+          eligibilityRules: {
+            ...editForm.rawEligibility,
+            ...(editForm.organizer ? { organizer: editForm.organizer } : { organizer: undefined }),
+            instagramPosts: editForm.instagramPosts,
+          },
+        }),
+      });
+      onNotify('Tournament details & highlights updated.');
+      setEditingTournamentId(null);
+      setEditForm(null);
+      await onReload();
+    } catch (e: any) {
+      onNotify(null, e.message);
+    } finally {
+      setSavingEdit(false);
     }
   }
 
@@ -667,6 +761,14 @@ export function TournamentsTab({
                 </label>
                 <Button
                   size="sm"
+                  variant={editingTournamentId === t.id ? 'primary' : 'outline'}
+                  onClick={() => openEditTournament(t)}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Edit Details
+                </Button>
+                <Button
+                  size="sm"
                   variant={openStagesTournamentId === t.id ? 'primary' : 'outline'}
                   onClick={() =>
                     setOpenStagesTournamentId(openStagesTournamentId === t.id ? null : t.id)
@@ -686,6 +788,244 @@ export function TournamentsTab({
                 )}
               </div>
             </div>
+
+            {editingTournamentId === t.id && editForm && (
+              <div className="space-y-4 rounded-xl border border-[#c6a15b]/40 bg-[#c6a15b]/5 p-4">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[#c6a15b]">
+                    Edit Tournament Details &amp; Official Highlights
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingTournamentId(null);
+                      setEditForm(null);
+                    }}
+                    className="text-xs font-semibold text-neutral-500 hover:underline cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
+
+                <div className="grid gap-3 md:grid-cols-3">
+                  <div className="md:col-span-2">
+                    <label className={LABEL_CLASS}>Tournament Name</label>
+                    <Input
+                      value={editForm.name}
+                      onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLASS}>Status</label>
+                    <Select
+                      value={editForm.status}
+                      onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
+                    >
+                      <option value="UPCOMING">UPCOMING</option>
+                      <option value="REGISTRATION_OPEN">REGISTRATION_OPEN</option>
+                      <option value="IN_PROGRESS">IN_PROGRESS</option>
+                      <option value="COMPLETED">COMPLETED</option>
+                      <option value="CANCELLED">CANCELLED</option>
+                    </Select>
+                  </div>
+                  <div>
+                    <label className={LABEL_CLASS}>Level</label>
+                    <Select
+                      value={editForm.level}
+                      onChange={(e) => setEditForm({ ...editForm, level: e.target.value })}
+                    >
+                      <option value="CAMPUS">CAMPUS</option>
+                      <option value="COLLEGE">COLLEGE</option>
+                      <option value="CITY">CITY</option>
+                      <option value="STATE">STATE</option>
+                      <option value="NATIONAL">NATIONAL</option>
+                    </Select>
+                  </div>
+                  <div>
+                    <label className={LABEL_CLASS}>Type</label>
+                    <Select
+                      value={editForm.type}
+                      onChange={(e) => setEditForm({ ...editForm, type: e.target.value })}
+                    >
+                      <option value="OPEN">OPEN (Open for All)</option>
+                      <option value="PIPELINE">PIPELINE (College Circuit)</option>
+                    </Select>
+                  </div>
+                  <div>
+                    <label className={LABEL_CLASS}>Total Slots</label>
+                    <Input
+                      type="number"
+                      min={2}
+                      value={editForm.maxSlots}
+                      onChange={(e) => setEditForm({ ...editForm, maxSlots: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLASS}>Prizepool (e.g. ₹50,000)</label>
+                    <Input
+                      value={editForm.prizePool}
+                      onChange={(e) => setEditForm({ ...editForm, prizePool: e.target.value })}
+                      placeholder="₹50,000"
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLASS}>Reward / Slot Summary</label>
+                    <Input
+                      value={editForm.prizeSummary}
+                      onChange={(e) => setEditForm({ ...editForm, prizeSummary: e.target.value })}
+                      placeholder="Winners get 2 Indian Slots"
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLASS}>Hosted By / Organizer</label>
+                    <Input
+                      value={editForm.organizer}
+                      onChange={(e) => setEditForm({ ...editForm, organizer: e.target.value })}
+                      placeholder="GodL Warriors x Scrimverse"
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLASS}>Champions</label>
+                    <Input
+                      value={editForm.champions}
+                      onChange={(e) => setEditForm({ ...editForm, champions: e.target.value })}
+                      placeholder="Team Dobby"
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLASS}>Runners Up</label>
+                    <Input
+                      value={editForm.runnersUp}
+                      onChange={(e) => setEditForm({ ...editForm, runnersUp: e.target.value })}
+                      placeholder="Team Bacchu"
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLASS}>Qualified Teams (comma-separated)</label>
+                    <Input
+                      value={editForm.qualifiedTeamsText}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, qualifiedTeamsText: e.target.value })
+                      }
+                      placeholder="Imperion 7, Elite Titans"
+                    />
+                  </div>
+                </div>
+
+                {/* Official Highlights Manager (Instagram Posts & Images) */}
+                <div className="space-y-2 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+                  <label className={LABEL_CLASS}>
+                    Official Highlights (Instagram Post URLs / Uploaded Images)
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <Input
+                      className="flex-1 min-w-[240px]"
+                      placeholder="Paste Instagram post URL (https://www.instagram.com/p/...)"
+                      value={newHighlightUrl}
+                      onChange={(e) => setNewHighlightUrl(e.target.value)}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        const clean = newHighlightUrl.trim();
+                        if (!clean) return;
+                        setEditForm((prev: any) => ({
+                          ...prev,
+                          instagramPosts: [...prev.instagramPosts, clean],
+                        }));
+                        setNewHighlightUrl('');
+                      }}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add Post Link
+                    </Button>
+                    <label className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 text-xs font-semibold text-neutral-800 transition hover:border-[#c6a15b] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 cursor-pointer">
+                      <Upload className="h-3.5 w-3.5 text-[#c6a15b]" />
+                      <span>Upload Highlight Image</span>
+                      <input
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.webp"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          try {
+                            const imageUrl = await uploadMediaToR2(f, 'tournaments');
+                            setEditForm((prev: any) => ({
+                              ...prev,
+                              instagramPosts: [
+                                ...prev.instagramPosts,
+                                { imageUrl, url: newHighlightUrl.trim() || undefined },
+                              ],
+                            }));
+                            onNotify('Highlight image uploaded.');
+                          } catch (ex: any) {
+                            onNotify(null, ex.message);
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+
+                  {editForm.instagramPosts.length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      {editForm.instagramPosts.map((item: any, idx: number) => {
+                        const label =
+                          typeof item === 'string'
+                            ? item
+                            : item?.url || item?.imageUrl || `Highlight #${idx + 1}`;
+                        return (
+                          <div
+                            key={idx}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs dark:border-neutral-800 dark:bg-neutral-950"
+                          >
+                            <span className="truncate font-mono text-[11px]">{label}</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditForm((prev: any) => ({
+                                  ...prev,
+                                  instagramPosts: prev.instagramPosts.filter(
+                                    (_: any, i: number) => i !== idx
+                                  ),
+                                }))
+                              }
+                              className="text-rose-500 hover:text-rose-400 cursor-pointer"
+                              aria-label="Remove highlight"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between pt-2">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(editForm.sponsorOpen)}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, sponsorOpen: e.target.checked })
+                      }
+                    />
+                    Open for Sponsorship Applications
+                  </label>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={savingEdit}
+                    onClick={() => saveTournamentEdit(t.id)}
+                  >
+                    {savingEdit ? 'Saving...' : 'Save Changes'}
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {openStagesTournamentId === t.id && (
               <TournamentStagesPanel tournamentId={t.id} onNotify={onNotify} />

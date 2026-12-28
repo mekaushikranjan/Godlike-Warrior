@@ -585,6 +585,67 @@ router.patch(
       where: { id: req.params.id },
       data: { bannerUrl },
     });
+    cacheDelPrefix('pub:').catch(() => {});
+    return res.json({ tournament: updated });
+  }
+);
+
+router.patch(
+  '/tournaments/:id',
+  authenticate,
+  requireAdminTotp,
+  requirePermission(PERMISSIONS.SEASON_PLAN_PUBLISH_CHANGE),
+  async (req, res) => {
+    const existing = await prisma.tournament.findUnique({ where: { id: req.params.id } });
+    if (!existing) return res.status(404).json({ error: 'Tournament not found' });
+
+    const data: Record<string, any> = {};
+    const stringFields = [
+      'name',
+      'level',
+      'type',
+      'city',
+      'state',
+      'venueOrOnline',
+      'format',
+      'matchMode',
+      'status',
+      'bannerUrl',
+    ] as const;
+    for (const f of stringFields) {
+      if (req.body?.[f] !== undefined) {
+        data[f] = req.body[f] === null ? null : String(req.body[f]).trim();
+      }
+    }
+    if (req.body?.maxSlots !== undefined) data.maxSlots = Math.max(2, Number(req.body.maxSlots));
+    if (req.body?.capPerCollege !== undefined) data.capPerCollege = Math.max(1, Number(req.body.capPerCollege));
+    if (req.body?.sponsorOpen !== undefined) data.sponsorOpen = Boolean(req.body.sponsorOpen);
+    if (req.body?.prizes !== undefined) data.prizes = req.body.prizes;
+    if (req.body?.eligibilityRules !== undefined) data.eligibilityRules = req.body.eligibilityRules;
+    if (req.body?.qualificationRules !== undefined) data.qualificationRules = req.body.qualificationRules;
+    for (const df of ['startDate', 'endDate', 'registrationStart', 'registrationEnd', 'rosterLockAt'] as const) {
+      if (req.body?.[df]) data[df] = new Date(req.body[df]);
+    }
+
+    const updated = await prisma.tournament.update({
+      where: { id: existing.id },
+      data,
+      include: { game: true },
+    });
+
+    cacheDelPrefix('pub:').catch(() => {});
+    emitBracketUpdate(existing.id, { action: 'TOURNAMENT_UPDATED', tournament: updated });
+
+    await recordAuditLog({
+      actorUserId: req.user!.id,
+      actorRole: req.user!.role,
+      action: 'TOURNAMENT_UPDATED',
+      entityType: 'Tournament',
+      entityId: existing.id,
+      afterValue: data,
+      ipAddress: req.ip,
+    });
+
     return res.json({ tournament: updated });
   }
 );
