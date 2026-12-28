@@ -331,7 +331,7 @@ export default function DashboardPage() {
             </div>
             <p className="truncate text-xs text-neutral-500 dark:text-neutral-400">
               {playerGames.length > 0
-                ? playerGames.map((g: any) => g.game?.shortCode || g.game?.name).join(' • ')
+                ? playerGames.map((g: any) => g.game?.name).filter(Boolean).join(' • ')
                 : 'No game UIDs linked'}
             </p>
           </div>
@@ -824,7 +824,7 @@ export default function DashboardPage() {
                         )}
                         <div className="min-w-0">
                           <div className="truncate font-semibold text-neutral-900 dark:text-white">
-                            {gp.game?.shortCode || gp.game?.name} • {gp.inGameName}
+                            {gp.game?.name} • {gp.inGameName}
                           </div>
                           <div className="truncate font-mono text-[11px] text-neutral-500">
                             {gp.inGameId}

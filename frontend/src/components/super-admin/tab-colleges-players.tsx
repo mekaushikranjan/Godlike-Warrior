@@ -629,7 +629,7 @@ export function PlayersTeamsTab({
                     {t.rosterLocked && <Badge tone="warning">Locked</Badge>}
                   </div>
                   <div className="text-neutral-500 dark:text-neutral-400">
-                    {t.college?.name} • {t.game?.shortCode} • {t.members?.length ?? 0} members
+                    {t.college?.name} • {t.game?.name} • {t.members?.length ?? 0} members
                   </div>
                 </div>
                 <div className="flex shrink-0 gap-1.5">

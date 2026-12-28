@@ -1739,7 +1739,6 @@ export function GamesSeasonsTab({
                     <Pencil className="h-3 w-3" />
                     <span>Edit</span>
                   </button>
-                  <Badge tone="gold">{g.shortCode}</Badge>
                 </div>
               </div>
               {editingGameId === g.id && editGameForm && (

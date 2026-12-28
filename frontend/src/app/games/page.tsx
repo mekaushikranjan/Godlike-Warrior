@@ -68,7 +68,7 @@ export default async function GamesIndexPage() {
                           />
                         ) : (
                           <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-black font-display text-xl font-black text-[#f3d383]">
-                            {g.shortCode}
+                            {(g.name || 'GM').slice(0, 2).toUpperCase()}
                           </div>
                         )}
                         <div className="min-w-0">
@@ -76,7 +76,6 @@ export default async function GamesIndexPage() {
                             <h2 className="truncate font-display text-2xl font-black uppercase">
                               {g.name}
                             </h2>
-                            <Badge tone="gold">{g.shortCode}</Badge>
                           </div>
                           <p className="text-xs text-neutral-500 dark:text-neutral-400">
                             {g.teamSize}v{g.teamSize}

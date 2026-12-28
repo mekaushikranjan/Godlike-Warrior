@@ -127,7 +127,7 @@ export function GameDetailView({
               />
             ) : (
               <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-black font-display text-xl font-black text-[#f3d383]">
-                {game.shortCode}
+                {(game.name || 'GM').slice(0, 2).toUpperCase()}
               </div>
             )}
             <div>

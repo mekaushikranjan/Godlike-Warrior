@@ -191,7 +191,7 @@ export default async function HomePage() {
                         />
                       ) : (
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-neutral-800 bg-black font-display text-base font-black text-[#f3d383]">
-                          {g.shortCode}
+                          {(g.name || 'GM').slice(0, 2).toUpperCase()}
                         </div>
                       )}
                       <h3 className="truncate font-display text-xl font-black uppercase tracking-tight text-neutral-950 transition-colors group-hover:text-amber-700 dark:text-white dark:group-hover:text-[#f3d383]">
