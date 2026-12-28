@@ -650,6 +650,71 @@ router.patch(
   }
 );
 
+router.post(
+  '/tournaments/:id/matches',
+  authenticate,
+  requireAdminTotp,
+  requirePermission(PERMISSIONS.BRACKET_SEED_AND_RUN),
+  async (req, res) => {
+    const tournament = await prisma.tournament.findUnique({ where: { id: req.params.id } });
+    if (!tournament) return res.status(404).json({ error: 'Tournament not found' });
+
+    const {
+      stageId,
+      groupId,
+      bracketType = 'WINNERS',
+      roundNumber = 1,
+      matchNumber,
+      bracketSlot,
+      teamAId,
+      teamBId,
+      scheduledAt,
+    } = req.body || {};
+
+    if (teamAId && teamBId && teamAId === teamBId) {
+      return res.status(400).json({ error: 'Team A and Team B cannot be the same team.' });
+    }
+
+    const rNum = Math.max(1, Number(roundNumber || 1));
+    let mNum = matchNumber ? Math.max(1, Number(matchNumber)) : 1;
+    if (!matchNumber) {
+      const count = await prisma.match.count({
+        where: {
+          tournamentId: tournament.id,
+          roundNumber: rNum,
+          ...(groupId ? { groupId: String(groupId) } : { groupId: null }),
+        },
+      });
+      mNum = count + 1;
+    }
+
+    const match = await prisma.match.create({
+      data: {
+        tournamentId: tournament.id,
+        stageId: stageId ? String(stageId) : null,
+        groupId: groupId ? String(groupId) : null,
+        bracketType: String(bracketType || 'WINNERS'),
+        roundNumber: rNum,
+        matchNumber: mNum,
+        bracketSlot: bracketSlot ? String(bracketSlot).trim() : `R${rNum}-M${mNum}`,
+        teamAId: teamAId ? String(teamAId) : null,
+        teamBId: teamBId ? String(teamBId) : null,
+        scheduledAt: scheduledAt ? new Date(scheduledAt) : null,
+        status: 'SCHEDULED',
+      },
+      include: {
+        teamA: { select: { id: true, name: true } },
+        teamB: { select: { id: true, name: true } },
+      },
+    });
+
+    cacheDelPrefix('pub:').catch(() => {});
+    emitBracketUpdate(tournament.id, { action: 'MATCH_CREATED', match });
+
+    return res.status(201).json({ match });
+  }
+);
+
 // College Admin enters a team (enforces §4.6 renewal_due block + capPerCollege + roster checks)
 router.post(
   '/tournaments/:id/entries',

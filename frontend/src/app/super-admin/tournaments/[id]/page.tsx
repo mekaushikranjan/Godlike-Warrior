@@ -49,6 +49,15 @@ export default function SuperAdminTournamentDetailPage() {
   const [scoreEdits, setScoreEdits] = useState<
     Record<string, { teamAScore: number; teamBScore: number; winnerTeamId: string }>
   >({});
+  const [newMatch, setNewMatch] = useState({
+    stageId: '',
+    bracketType: 'WINNERS',
+    roundNumber: 1,
+    bracketSlot: '',
+    teamAId: '',
+    teamBId: '',
+  });
+  const [creatingMatch, setCreatingMatch] = useState(false);
 
   const loadTournament = useCallback(async () => {
     try {
@@ -198,6 +207,40 @@ export default function SuperAdminTournamentDetailPage() {
       await loadTournament();
     } catch (ex: any) {
       setErr(ex.message);
+    }
+  }
+
+  async function createBracketMatch(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg(null);
+    setErr(null);
+    setCreatingMatch(true);
+    try {
+      await apiFetch(`/tournaments/${tournament.id}/matches`, {
+        method: 'POST',
+        body: JSON.stringify({
+          stageId: newMatch.stageId || null,
+          bracketType: newMatch.bracketType,
+          roundNumber: Number(newMatch.roundNumber || 1),
+          bracketSlot: newMatch.bracketSlot.trim() || undefined,
+          teamAId: newMatch.teamAId || null,
+          teamBId: newMatch.teamBId || null,
+        }),
+      });
+      setNewMatch({
+        stageId: newMatch.stageId,
+        bracketType: 'WINNERS',
+        roundNumber: Number(newMatch.roundNumber || 1),
+        bracketSlot: '',
+        teamAId: '',
+        teamBId: '',
+      });
+      setMsg('Bracket match created.');
+      await loadTournament();
+    } catch (ex: any) {
+      setErr(ex.message);
+    } finally {
+      setCreatingMatch(false);
     }
   }
 
@@ -552,10 +595,82 @@ export default function SuperAdminTournamentDetailPage() {
       </Card>
 
       {/* Matches & Scoring */}
-      <Card className="space-y-3 p-6">
-        <h2 className="font-display text-xl font-black uppercase">
-          Matches &amp; Scoring ({tournament.matches?.length ?? 0})
-        </h2>
+      <Card className="space-y-4 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-xl font-black uppercase">
+            Matches &amp; Scoring ({tournament.matches?.length ?? 0})
+          </h2>
+        </div>
+
+        {/* Add Bracket / Stage Match */}
+        <form
+          onSubmit={createBracketMatch}
+          className="grid gap-3 rounded-xl border border-[#c6a15b]/40 bg-[#c6a15b]/5 p-4 md:grid-cols-6 md:items-end"
+        >
+          <div>
+            <label className={LABEL_CLASS}>Stage (Optional)</label>
+            <Select
+              value={newMatch.stageId}
+              onChange={(e) => setNewMatch({ ...newMatch, stageId: e.target.value })}
+            >
+              <option value="">Main Bracket</option>
+              {(tournament.stages || []).map((st: any) => (
+                <option key={st.id} value={st.id}>
+                  Stage {st.order}: {st.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <label className={LABEL_CLASS}>Round #</label>
+            <Input
+              type="number"
+              min={1}
+              value={newMatch.roundNumber}
+              onChange={(e) => setNewMatch({ ...newMatch, roundNumber: Number(e.target.value) })}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLASS}>Slot Label</label>
+            <Input
+              placeholder="e.g. SF-1 or FINAL"
+              value={newMatch.bracketSlot}
+              onChange={(e) => setNewMatch({ ...newMatch, bracketSlot: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className={LABEL_CLASS}>Team A</label>
+            <Select
+              value={newMatch.teamAId}
+              onChange={(e) => setNewMatch({ ...newMatch, teamAId: e.target.value })}
+            >
+              <option value="">TBD</option>
+              {(tournament.entries || []).map((entry: any) => (
+                <option key={entry.teamId} value={entry.teamId}>
+                  {entry.team?.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <label className={LABEL_CLASS}>Team B</label>
+            <Select
+              value={newMatch.teamBId}
+              onChange={(e) => setNewMatch({ ...newMatch, teamBId: e.target.value })}
+            >
+              <option value="">TBD</option>
+              {(tournament.entries || []).map((entry: any) => (
+                <option key={entry.teamId} value={entry.teamId}>
+                  {entry.team?.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <Button type="submit" disabled={creatingMatch}>
+            <Plus className="h-3.5 w-3.5" />
+            {creatingMatch ? 'Adding...' : 'Add Match'}
+          </Button>
+        </form>
         {tournament.matches?.length === 0 ? (
           <p className="text-xs text-neutral-500">No matches scheduled yet.</p>
         ) : (
