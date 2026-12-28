@@ -174,9 +174,13 @@ export default async function HomePage() {
               Official game titles will appear here once configured.
             </Card>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory">
               {games.map((g: any) => (
-                <Link key={g.id} href={`/games/${g.slug}`} className="group block">
+                <Link
+                  key={g.id}
+                  href={`/games/${g.slug}`}
+                  className="group block w-72 shrink-0 snap-start sm:w-80"
+                >
                   <Card className="flex items-center justify-between gap-4 px-5 py-4 transition group-hover:border-[#c6a15b]">
                     <div className="flex min-w-0 items-center gap-3.5">
                       {g.logoUrl ? (
