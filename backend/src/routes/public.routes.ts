@@ -50,7 +50,7 @@ router.get('/overview', async (_req, res) => {
         prisma.tournament.findMany({
           where: { isApproved: true },
           include: { game: true, _count: { select: { entries: true, matches: true } } },
-          orderBy: { startDate: 'asc' },
+          orderBy: [{ startDate: 'desc' }, { createdAt: 'desc' }],
           take: 8,
         }),
         prisma.college.count({ where: { isPublicLive: true, status: 'APPROVED' } }),
@@ -226,7 +226,7 @@ router.get('/tournaments', async (req, res) => {
       season: { select: { id: true, name: true, status: true } },
       _count: { select: { entries: true, matches: true } },
     },
-    orderBy: { startDate: 'asc' },
+    orderBy: [{ startDate: 'desc' }, { createdAt: 'desc' }],
   });
   return res.json({ tournaments });
 });

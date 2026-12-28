@@ -46,15 +46,21 @@ export default function TournamentsPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return allTournaments.filter((t) => {
-      if (level && t.level !== level) return false;
-      if (gameId && t.gameId !== gameId) return false;
-      if (q) {
-        const hay = `${t.name} ${t.venueOrOnline || ''} ${t.city || ''} ${t.state || ''} ${t.game?.name || ''}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
+    return allTournaments
+      .filter((t) => {
+        if (level && t.level !== level) return false;
+        if (gameId && t.gameId !== gameId) return false;
+        if (q) {
+          const hay = `${t.name} ${t.venueOrOnline || ''} ${t.city || ''} ${t.state || ''} ${t.game?.name || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort(
+        (a, b) =>
+          new Date(b.startDate || b.createdAt).getTime() -
+          new Date(a.startDate || a.createdAt).getTime()
+      );
   }, [allTournaments, level, gameId, search]);
 
   const gridColsClass =
