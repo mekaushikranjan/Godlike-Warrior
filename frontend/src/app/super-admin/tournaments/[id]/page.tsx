@@ -58,6 +58,8 @@ export default function SuperAdminTournamentDetailPage() {
     teamBId: '',
   });
   const [creatingMatch, setCreatingMatch] = useState(false);
+  const [stageTeamEdits, setStageTeamEdits] = useState<Record<string, any>>({});
+  const [savingStageTeamId, setSavingStageTeamId] = useState<string | null>(null);
 
   const loadTournament = useCallback(async () => {
     try {
@@ -243,6 +245,45 @@ export default function SuperAdminTournamentDetailPage() {
       setErr(ex.message);
     } finally {
       setCreatingMatch(false);
+    }
+  }
+
+  async function saveStageTeamPoints(st: any) {
+    const edit = stageTeamEdits[st.id] || {
+      rank: st.rank ?? 1,
+      played: st.played ?? 0,
+      wins: st.wins ?? 0,
+      draws: st.draws ?? 0,
+      losses: st.losses ?? 0,
+      scoreFor: st.scoreFor ?? 0,
+      scoreAgainst: st.scoreAgainst ?? 0,
+      points: st.points ?? 0,
+      status: st.status || 'ACTIVE',
+    };
+    setMsg(null);
+    setErr(null);
+    setSavingStageTeamId(st.id);
+    try {
+      await apiFetch(`/tournaments/${tournament.id}/stages/${st.stageId}/teams/${st.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          rank: Number(edit.rank),
+          played: Number(edit.played),
+          wins: Number(edit.wins),
+          draws: Number(edit.draws),
+          losses: Number(edit.losses),
+          scoreFor: Number(edit.scoreFor),
+          scoreAgainst: Number(edit.scoreAgainst),
+          points: Number(edit.points),
+          status: edit.status,
+        }),
+      });
+      setMsg(`Updated points for ${st.team?.name || 'team'}.`);
+      await loadTournament();
+    } catch (ex: any) {
+      setErr(ex.message);
+    } finally {
+      setSavingStageTeamId(null);
     }
   }
 
@@ -585,6 +626,157 @@ export default function SuperAdminTournamentDetailPage() {
           setErr(e || null);
         }}
       />
+
+      {/* Team Points & Standings Editor */}
+      {Array.isArray(tournament.groups) && tournament.groups.length > 0 && (
+        <Card className="space-y-4 p-6">
+          <div>
+            <div className="text-[10px] font-bold uppercase tracking-widest text-neutral-500">
+              Points Table Management
+            </div>
+            <h2 className="font-display text-xl font-black uppercase">
+              Team Points &amp; Standings
+            </h2>
+          </div>
+
+          {tournament.groups.map((grp: any) => (
+            <div key={grp.id} className="space-y-2">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#c6a15b]">
+                {grp.name}
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-neutral-200 text-[10px] font-bold uppercase text-neutral-500 dark:border-neutral-800">
+                      <th className="py-2 pr-2">Rank</th>
+                      <th className="py-2 pr-2">Team</th>
+                      <th className="py-2 px-1">MP</th>
+                      <th className="py-2 px-1">W</th>
+                      <th className="py-2 px-1">D</th>
+                      <th className="py-2 px-1">L</th>
+                      <th className="py-2 px-1">GW/GF</th>
+                      <th className="py-2 px-1">GL/GA</th>
+                      <th className="py-2 px-1">Pts</th>
+                      <th className="py-2 px-1">Status</th>
+                      <th className="py-2 pl-2 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
+                    {(grp.teams || []).map((st: any) => {
+                      const edit = stageTeamEdits[st.id] || {
+                        rank: st.rank ?? 1,
+                        played: st.played ?? 0,
+                        wins: st.wins ?? 0,
+                        draws: st.draws ?? 0,
+                        losses: st.losses ?? 0,
+                        scoreFor: st.scoreFor ?? 0,
+                        scoreAgainst: st.scoreAgainst ?? 0,
+                        points: st.points ?? 0,
+                        status: st.status || 'ACTIVE',
+                      };
+                      const updateField = (field: string, val: any) =>
+                        setStageTeamEdits((prev) => ({
+                          ...prev,
+                          [st.id]: { ...edit, [field]: val },
+                        }));
+
+                      return (
+                        <tr key={st.id}>
+                          <td className="py-2 pr-2">
+                            <Input
+                              type="number"
+                              className="h-8 w-14 text-center"
+                              value={edit.rank}
+                              onChange={(e) => updateField('rank', e.target.value)}
+                            />
+                          </td>
+                          <td className="py-2 pr-2 font-bold">{st.team?.name}</td>
+                          <td className="py-2 px-1">
+                            <Input
+                              type="number"
+                              className="h-8 w-14 text-center"
+                              value={edit.played}
+                              onChange={(e) => updateField('played', e.target.value)}
+                            />
+                          </td>
+                          <td className="py-2 px-1">
+                            <Input
+                              type="number"
+                              className="h-8 w-14 text-center"
+                              value={edit.wins}
+                              onChange={(e) => updateField('wins', e.target.value)}
+                            />
+                          </td>
+                          <td className="py-2 px-1">
+                            <Input
+                              type="number"
+                              className="h-8 w-14 text-center"
+                              value={edit.draws}
+                              onChange={(e) => updateField('draws', e.target.value)}
+                            />
+                          </td>
+                          <td className="py-2 px-1">
+                            <Input
+                              type="number"
+                              className="h-8 w-14 text-center"
+                              value={edit.losses}
+                              onChange={(e) => updateField('losses', e.target.value)}
+                            />
+                          </td>
+                          <td className="py-2 px-1">
+                            <Input
+                              type="number"
+                              className="h-8 w-14 text-center"
+                              value={edit.scoreFor}
+                              onChange={(e) => updateField('scoreFor', e.target.value)}
+                            />
+                          </td>
+                          <td className="py-2 px-1">
+                            <Input
+                              type="number"
+                              className="h-8 w-14 text-center"
+                              value={edit.scoreAgainst}
+                              onChange={(e) => updateField('scoreAgainst', e.target.value)}
+                            />
+                          </td>
+                          <td className="py-2 px-1">
+                            <Input
+                              type="number"
+                              className="h-8 w-16 text-center font-bold"
+                              value={edit.points}
+                              onChange={(e) => updateField('points', e.target.value)}
+                            />
+                          </td>
+                          <td className="py-2 px-1">
+                            <Select
+                              className="h-8 w-28"
+                              value={edit.status}
+                              onChange={(e) => updateField('status', e.target.value)}
+                            >
+                              <option value="ACTIVE">ACTIVE</option>
+                              <option value="QUALIFIED">QUALIFIED</option>
+                              <option value="ELIMINATED">ELIMINATED</option>
+                            </Select>
+                          </td>
+                          <td className="py-2 pl-2 text-right">
+                            <Button
+                              size="sm"
+                              disabled={savingStageTeamId === st.id}
+                              onClick={() => saveStageTeamPoints(st)}
+                            >
+                              {savingStageTeamId === st.id ? 'Saving...' : 'Save'}
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+        </Card>
+      )}
 
       {/* Team Entries */}
       <Card className="space-y-3 p-6">

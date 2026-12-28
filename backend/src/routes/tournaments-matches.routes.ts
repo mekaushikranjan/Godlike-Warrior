@@ -1487,15 +1487,22 @@ router.patch(
     const data: Record<string, any> = {};
     if (req.body?.seed !== undefined) data.seed = Number(req.body.seed);
     if (req.body?.groupName !== undefined) data.groupName = req.body.groupName || null;
+    if (req.body?.played !== undefined) data.played = Number(req.body.played);
     if (req.body?.points !== undefined) data.points = Number(req.body.points);
     if (req.body?.wins !== undefined) data.wins = Number(req.body.wins);
+    if (req.body?.draws !== undefined) data.draws = Number(req.body.draws);
     if (req.body?.losses !== undefined) data.losses = Number(req.body.losses);
+    if (req.body?.scoreFor !== undefined) data.scoreFor = Number(req.body.scoreFor);
+    if (req.body?.scoreAgainst !== undefined) data.scoreAgainst = Number(req.body.scoreAgainst);
+    if (req.body?.rank !== undefined) data.rank = Number(req.body.rank);
     if (typeof req.body?.status === 'string') data.status = req.body.status;
 
     const updated = await prisma.stageTeam.update({
       where: { id: req.params.stageTeamId },
       data,
     });
+    cacheDelPrefix('pub:').catch(() => {});
+    emitBracketUpdate(req.params.id, { action: 'STANDINGS_UPDATED', stageTeam: updated });
     return res.json({ stageTeam: updated });
   }
 );
