@@ -59,11 +59,10 @@ router.post('/otp/request', strictOtpLimiter, async (req, res) => {
   });
 
   await dispatchNotification({
-    ...(channel === 'EMAIL' ? { email: identifier } : { phone: identifier }),
+    ...(channel === 'EMAIL' ? { email: identifier } : {}),
     title: 'Your College Esports Verification Code',
     message: `Your verification OTP is ${rawCode}. Valid for 10 minutes.`,
     category: 'OTP',
-    dltTemplateId: process.env.MSG91_DLT_OTP_TEMPLATE_ID,
   });
 
   return res.json({

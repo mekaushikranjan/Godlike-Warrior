@@ -18,9 +18,11 @@ import {
   KeyRound,
   Gamepad2,
   X,
+  ImagePlus,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useNotificationsRealtime } from '@/lib/realtime/socket-hooks';
 import { formatEnumLabel } from '@/lib/format';
 import { Badge, Button, Card, Input, Select, statusTone } from '@/components/ui/primitives';
 import { CampusAdminInterestModal } from '@/components/campus-admin-interest-modal';
@@ -43,9 +45,20 @@ export default function DashboardPage() {
   const [collegeTeams, setCollegeTeams] = useState<any[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+
+  useNotificationsRealtime((notif: any) => {
+    if (!notif?.id) return;
+    setProfile((prev: any) => {
+      if (!prev) return prev;
+      const existing = prev.notifications || [];
+      if (existing.some((x: any) => x.id === notif.id)) return prev;
+      return { ...prev, notifications: [notif, ...existing].slice(0, 30) };
+    });
+  });
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
-  const [newTeamForm, setNewTeamForm] = useState({ name: '', gameId: '', description: '' });
+  const [newTeamForm, setNewTeamForm] = useState({ name: '', gameId: '', description: '', logoUrl: '' });
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [joinCode, setJoinCode] = useState('');
 
   const loadAll = useCallback(async () => {
@@ -77,13 +90,43 @@ export default function DashboardPage() {
         method: 'POST',
         body: JSON.stringify(newTeamForm),
       });
-      setNewTeamForm({ ...newTeamForm, name: '', description: '' });
+      setNewTeamForm({ ...newTeamForm, name: '', description: '', logoUrl: '' });
       setDrawer('none');
       setView('my-teams');
       setMsg('Team created! Submitted for College Admin approval.');
       await loadAll();
     } catch (e: any) {
       setErr(e.message);
+    }
+  }
+
+  async function uploadTeamLogoFile(file: File): Promise<string> {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('folder', 'teams');
+    const res = await apiFetch<{ url: string }>('/media/upload', {
+      method: 'POST',
+      body: fd,
+    });
+    return res.url;
+  }
+
+  async function handleExistingTeamLogoChange(teamId: string, file: File) {
+    setErr(null);
+    setMsg(null);
+    setUploadingLogo(true);
+    try {
+      const logoUrl = await uploadTeamLogoFile(file);
+      await apiFetch(`/player/teams/${teamId}/logo`, {
+        method: 'PATCH',
+        body: JSON.stringify({ logoUrl }),
+      });
+      setMsg('Team logo updated.');
+      await loadAll();
+    } catch (e: any) {
+      setErr(e.message);
+    } finally {
+      setUploadingLogo(false);
     }
   }
 
@@ -408,36 +451,85 @@ export default function DashboardPage() {
             {drawer === 'create' && (
               <form
                 onSubmit={createTeam}
-                className="grid gap-3 rounded-xl border border-[#c6a15b]/40 bg-[#c6a15b]/5 p-4 sm:grid-cols-[1fr_180px_auto_auto] sm:items-end"
+                className="space-y-3 rounded-xl border border-[#c6a15b]/40 bg-[#c6a15b]/5 p-4"
               >
-                <div>
-                  <label className={LABEL_CLASS}>Team Name *</label>
-                  <Input
-                    required
-                    placeholder="e.g. IITB Apex"
-                    value={newTeamForm.name}
-                    onChange={(e) => setNewTeamForm({ ...newTeamForm, name: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className={LABEL_CLASS}>Game Title *</label>
-                  <Select
-                    value={newTeamForm.gameId}
-                    onChange={(e) => setNewTeamForm({ ...newTeamForm, gameId: e.target.value })}
+                <div className="grid gap-3 sm:grid-cols-[1fr_180px_auto_auto] sm:items-end">
+                  <div>
+                    <label className={LABEL_CLASS}>Team Name *</label>
+                    <Input
+                      required
+                      placeholder="e.g. IITB Apex"
+                      value={newTeamForm.name}
+                      onChange={(e) => setNewTeamForm({ ...newTeamForm, name: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className={LABEL_CLASS}>Game Title *</label>
+                    <Select
+                      value={newTeamForm.gameId}
+                      onChange={(e) => setNewTeamForm({ ...newTeamForm, gameId: e.target.value })}
+                    >
+                      {games.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <Button
+                    type="submit"
+                    disabled={uploadingLogo}
+                    className="gold-gradient text-black font-bold"
                   >
-                    {games.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name}
-                      </option>
-                    ))}
-                  </Select>
+                    Submit Team
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => setDrawer('none')}>
+                    Cancel
+                  </Button>
                 </div>
-                <Button type="submit" className="gold-gradient text-black font-bold">
-                  Submit Team
-                </Button>
-                <Button type="button" variant="outline" onClick={() => setDrawer('none')}>
-                  Cancel
-                </Button>
+
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  {newTeamForm.logoUrl && (
+                    <img
+                      src={newTeamForm.logoUrl}
+                      alt="Team logo preview"
+                      className="h-10 w-10 rounded-lg border border-neutral-300 bg-black object-cover dark:border-neutral-700"
+                    />
+                  )}
+                  <label className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 transition hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800 cursor-pointer">
+                    <ImagePlus className="h-3.5 w-3.5 text-[#c6a15b]" />
+                    <span>{uploadingLogo ? 'Uploading...' : newTeamForm.logoUrl ? 'Change Team Logo' : 'Add Team Logo (Optional)'}</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      className="hidden"
+                      disabled={uploadingLogo}
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        setErr(null);
+                        setUploadingLogo(true);
+                        try {
+                          const url = await uploadTeamLogoFile(f);
+                          setNewTeamForm((prev) => ({ ...prev, logoUrl: url }));
+                        } catch (ex: any) {
+                          setErr(ex.message);
+                        } finally {
+                          setUploadingLogo(false);
+                        }
+                      }}
+                    />
+                  </label>
+                  {newTeamForm.logoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setNewTeamForm((prev) => ({ ...prev, logoUrl: '' }))}
+                      className="text-xs font-semibold text-rose-500 hover:underline cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
               </form>
             )}
 
@@ -466,39 +558,70 @@ export default function DashboardPage() {
                           className="space-y-3.5 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="space-y-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-display text-lg font-black uppercase">
-                                  {m.team?.name}
-                                </span>
-                                <span className="text-xs font-semibold text-neutral-500">
-                                  • {m.team?.game?.name}
-                                </span>
-                                {isLeader && <Badge tone="gold">Captain</Badge>}
-                              </div>
-                              <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-500 dark:text-neutral-400">
-                                <span>
-                                  Captain:{' '}
-                                  <span className="font-medium text-neutral-800 dark:text-neutral-200">
-                                    {m.team?.leaderPlayer?.displayName ||
-                                      m.team?.leaderPlayer?.fullName ||
-                                      'Pending'}
+                            <div className="flex items-center gap-3">
+                              {m.team?.logoUrl ? (
+                                <img
+                                  src={m.team.logoUrl}
+                                  alt={m.team.name}
+                                  className="h-11 w-11 shrink-0 rounded-xl border border-neutral-200 bg-black object-cover dark:border-neutral-800"
+                                />
+                              ) : (
+                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-neutral-100 font-display text-sm font-black text-[#c6a15b] dark:border-neutral-800 dark:bg-neutral-900">
+                                  {(m.team?.name || 'TM').slice(0, 2).toUpperCase()}
+                                </div>
+                              )}
+                              <div className="space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-display text-lg font-black uppercase">
+                                    {m.team?.name}
                                   </span>
-                                </span>
-                                {code && (
-                                  <button
-                                    type="button"
-                                    onClick={() => copyInviteCode(code)}
-                                    className="inline-flex items-center gap-1 rounded bg-neutral-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-neutral-800 hover:bg-neutral-200 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800 cursor-pointer"
-                                  >
-                                    <span>Code: {code}</span>
-                                    {copiedCode === code ? (
-                                      <Check className="h-3 w-3 text-emerald-500" />
-                                    ) : (
-                                      <Copy className="h-3 w-3" />
-                                    )}
-                                  </button>
-                                )}
+                                  <span className="text-xs font-semibold text-neutral-500">
+                                    • {m.team?.game?.name}
+                                  </span>
+                                  {isLeader && <Badge tone="gold">Captain</Badge>}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-500 dark:text-neutral-400">
+                                  <span>
+                                    Captain:{' '}
+                                    <span className="font-medium text-neutral-800 dark:text-neutral-200">
+                                      {m.team?.leaderPlayer?.displayName ||
+                                        m.team?.leaderPlayer?.fullName ||
+                                        'Pending'}
+                                    </span>
+                                  </span>
+                                  {code && (
+                                    <button
+                                      type="button"
+                                      onClick={() => copyInviteCode(code)}
+                                      className="inline-flex items-center gap-1 rounded bg-neutral-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-neutral-800 hover:bg-neutral-200 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800 cursor-pointer"
+                                    >
+                                      <span>Code: {code}</span>
+                                      {copiedCode === code ? (
+                                        <Check className="h-3 w-3 text-emerald-500" />
+                                      ) : (
+                                        <Copy className="h-3 w-3" />
+                                      )}
+                                    </button>
+                                  )}
+                                  {isLeader && !m.team?.rosterLocked && (
+                                    <label className="inline-flex items-center gap-1 rounded border border-neutral-300 px-2 py-0.5 text-[11px] font-semibold text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800 cursor-pointer">
+                                      <ImagePlus className="h-3 w-3 text-[#c6a15b]" />
+                                      <span>{m.team?.logoUrl ? 'Change Logo' : 'Add Logo'}</span>
+                                      <input
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp,image/gif"
+                                        className="hidden"
+                                        disabled={uploadingLogo}
+                                        onChange={(e) => {
+                                          const f = e.target.files?.[0];
+                                          if (f && m.team?.id) {
+                                            handleExistingTeamLogoChange(m.team.id, f);
+                                          }
+                                        }}
+                                      />
+                                    </label>
+                                  )}
+                                </div>
                               </div>
                             </div>
                             <Badge tone={statusTone(m.status)}>{formatEnumLabel(m.status)}</Badge>
@@ -724,7 +847,37 @@ export default function DashboardPage() {
                   <Bell className="h-3.5 w-3.5 text-[#c6a15b]" />
                   Recent Alerts
                 </span>
-                <span className="text-xs text-neutral-500">{notifications.length}</span>
+                <div className="flex items-center gap-2">
+                  {notifications.some((n: any) => !n.readAt) && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const now = new Date().toISOString();
+                        setProfile((prev: any) =>
+                          prev
+                            ? {
+                                ...prev,
+                                notifications: (prev.notifications || []).map((x: any) =>
+                                  x.readAt ? x : { ...x, readAt: now }
+                                ),
+                              }
+                            : prev
+                        );
+                        await apiFetch('/notifications/read-all', { method: 'POST' }).catch(() => {});
+                      }}
+                      className="text-[11px] font-semibold text-[#c6a15b] hover:underline cursor-pointer"
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                  <Link
+                    href="/notifications"
+                    className="text-[11px] font-semibold text-neutral-500 hover:text-[#c6a15b] dark:text-neutral-400"
+                  >
+                    View all
+                  </Link>
+                  <span className="text-xs text-neutral-500">{notifications.length}</span>
+                </div>
               </div>
               {notifications.length === 0 ? (
                 <p className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -733,10 +886,35 @@ export default function DashboardPage() {
               ) : (
                 <div className="divide-y divide-neutral-200 dark:divide-neutral-800 max-h-64 overflow-y-auto">
                   {notifications.slice(0, 6).map((n: any) => (
-                    <div key={n.id} className="py-2.5 text-xs">
-                      <div className="font-semibold text-neutral-900 dark:text-white">{n.title}</div>
+                    <button
+                      key={n.id}
+                      type="button"
+                      onClick={() => {
+                        if (!n.readAt) {
+                          setProfile((prev: any) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  notifications: (prev.notifications || []).map((x: any) =>
+                                    x.id === n.id ? { ...x, readAt: new Date().toISOString() } : x
+                                  ),
+                                }
+                              : prev
+                          );
+                          apiFetch(`/notifications/${n.id}/read`, { method: 'POST' }).catch(() => {});
+                        }
+                        if (n.link) router.push(n.link);
+                      }}
+                      className={`block w-full py-2.5 text-left text-xs transition hover:bg-neutral-50 dark:hover:bg-neutral-900/50 cursor-pointer ${
+                        !n.readAt ? 'font-medium' : 'opacity-75'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 font-semibold text-neutral-900 dark:text-white">
+                        {!n.readAt && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#c6a15b]" />}
+                        <span className="truncate">{n.title}</span>
+                      </div>
                       <p className="mt-0.5 text-neutral-500 dark:text-neutral-400">{n.message}</p>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}

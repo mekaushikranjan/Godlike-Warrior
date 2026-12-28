@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { formatDateRange, formatEnumLabel } from '@/lib/format';
 import { Badge, Card, statusTone } from '@/components/ui/primitives';
-import { TournamentCard } from '@/components/tournament-card';
+import { getTournamentBanner, TournamentCard } from '@/components/tournament-card';
 
 export function GameDetailView({
   game,
@@ -192,7 +192,7 @@ export function GameDetailView({
 
           <div className="relative overflow-hidden rounded-2xl border border-neutral-200 bg-black shadow-xl dark:border-neutral-800">
             <img
-              src="/images/about-stage-team.jpg"
+              src={(game.scoringConfig as any)?.spotlightImageUrl || '/images/about-stage-team.jpg'}
               alt={`${game.name} GodLike Warriors Stage`}
               className="aspect-[16/10] w-full object-cover opacity-80" loading="lazy" decoding="async"
             />
@@ -296,13 +296,40 @@ export function GameDetailView({
 
         {/* Active Tournaments */}
         <section className="mt-14 space-y-5">
-          <h2 className="font-display text-3xl font-black uppercase tracking-tight">
-            Active Tournaments
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <h2 className="font-display text-3xl font-black uppercase tracking-tight">
+                Active Tournaments
+              </h2>
+              <Badge tone={filteredActive.length > 0 ? 'gold' : 'neutral'}>
+                {filteredActive.length}
+              </Badge>
+            </div>
+            <Link
+              href="/tournaments"
+              className="text-xs font-bold uppercase tracking-wider text-[#c6a15b] hover:underline"
+            >
+              Browse All Tournaments →
+            </Link>
+          </div>
 
           {filteredActive.length === 0 ? (
-            <Card className="p-8 text-center text-sm text-neutral-500 dark:text-neutral-400">
-              No active or upcoming tournaments for the selected season.
+            <Card className="flex flex-col items-center justify-center gap-3 border-dashed p-10 text-center">
+              <Trophy className="h-8 w-8 text-[#c6a15b]/70" />
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-neutral-900 dark:text-white">
+                  No active or upcoming {game.name} tournaments
+                </p>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                  Check previous tournaments below or explore active circuits across other titles.
+                </p>
+              </div>
+              <Link
+                href="/tournaments"
+                className="mt-1 inline-flex items-center gap-2 rounded-lg border border-neutral-300 px-4 py-2 text-xs font-bold uppercase tracking-wider text-neutral-800 transition hover:border-[#c6a15b] hover:text-[#c6a15b] dark:border-neutral-700 dark:text-neutral-200"
+              >
+                Explore All Tournaments →
+              </Link>
             </Card>
           ) : (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -315,68 +342,131 @@ export function GameDetailView({
 
         {/* Previous Tournaments */}
         <section id="previous-tournaments" className="mt-14 space-y-5">
-          <h2 className="font-display text-3xl font-black uppercase tracking-tight">
-            Previous Tournaments
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <h2 className="font-display text-3xl font-black uppercase tracking-tight">
+                Previous Tournaments
+              </h2>
+              <Badge tone="neutral">{filteredPrevious.length}</Badge>
+            </div>
+          </div>
 
           {filteredPrevious.length === 0 ? (
-            <Card className="p-8 text-center text-sm text-neutral-500 dark:text-neutral-400">
-              No completed tournaments recorded yet for the selected year.
+            <Card className="flex flex-col items-center justify-center gap-2 border-dashed p-10 text-center">
+              <Trophy className="h-7 w-7 text-neutral-400" />
+              <p className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">
+                No completed tournaments recorded yet for the selected year.
+              </p>
             </Card>
           ) : (
             <div className="space-y-4">
               {filteredPrevious.map((t: any) => {
                 const latestMatch = t.matches?.[0];
-                return (
-                  <Card key={t.id} className="space-y-4 p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/tournaments/${t.id}`}
-                            className="font-display text-2xl font-black uppercase hover:text-amber-700 dark:hover:text-[#f3d383]"
-                          >
-                            {t.name}
-                          </Link>
-                          <Badge tone="gold">{formatEnumLabel(t.level)}</Badge>
-                          <Badge tone={statusTone(t.status)}>{formatEnumLabel(t.status)}</Badge>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-4 text-xs text-neutral-500 dark:text-neutral-400">
-                          <span className="inline-flex items-center gap-1.5">
-                            <CalendarDays className="h-3.5 w-3.5 text-[#c6a15b]" />
-                            {formatDateRange(t.startDate, t.endDate)}
-                          </span>
-                          <span className="inline-flex items-center gap-1.5">
-                            <MapPin className="h-3.5 w-3.5 text-[#c6a15b]" />
-                            {formatEnumLabel(t.venueOrOnline)}
-                          </span>
-                          <span className="inline-flex items-center gap-1.5">
-                            <Users className="h-3.5 w-3.5 text-[#c6a15b]" />
-                            {t._count?.entries ?? 0} Teams • {formatEnumLabel(t.format)}
-                          </span>
-                        </div>
-                      </div>
+                const banner = getTournamentBanner(t.level, t.bannerUrl);
+                const qualifiedTeams: string[] = Array.isArray(t.prizes?.qualifiedTeams)
+                  ? t.prizes.qualifiedTeams
+                  : [];
+                const champions = t.prizes?.champions || latestMatch?.winnerTeam?.name;
+                const runnersUp = t.prizes?.runnersUp;
+                const hasScores =
+                  latestMatch && ((latestMatch.teamAScore ?? 0) > 0 || (latestMatch.teamBScore ?? 0) > 0);
 
+                return (
+                  <Card key={t.id} className="overflow-hidden p-0">
+                    <div className="flex flex-col md:flex-row">
                       <Link
                         href={`/tournaments/${t.id}`}
-                        className="rounded-lg border border-neutral-200 px-3.5 py-2 text-xs font-bold uppercase tracking-wider transition hover:border-[#c6a15b] dark:border-neutral-800"
+                        className="relative h-44 w-full shrink-0 overflow-hidden bg-black md:h-auto md:w-64"
                       >
-                        Full Bracket →
+                        <img
+                          src={banner}
+                          alt={t.name}
+                          className="h-full w-full object-cover object-center transition-transform duration-300 hover:scale-105"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
                       </Link>
-                    </div>
 
-                    {latestMatch && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-2.5 text-xs dark:border-neutral-800 dark:bg-neutral-950">
-                        <span className="font-semibold text-neutral-700 dark:text-neutral-200">
-                          Final Score: {latestMatch.teamA?.name || 'TBD'} (
-                          {latestMatch.teamAScore ?? 0}) vs {latestMatch.teamB?.name || 'TBD'} (
-                          {latestMatch.teamBScore ?? 0})
-                        </span>
-                        {latestMatch.winnerTeam && (
-                          <Badge tone="success">Champion: {latestMatch.winnerTeam.name}</Badge>
+                      <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="space-y-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Link
+                                href={`/tournaments/${t.id}`}
+                                className="font-display text-2xl font-black uppercase text-neutral-950 hover:text-amber-700 dark:text-white dark:hover:text-[#f3d383]"
+                              >
+                                {t.name}
+                              </Link>
+                              <Badge tone="gold">{formatEnumLabel(t.level)}</Badge>
+                              <Badge tone={statusTone(t.status)}>{formatEnumLabel(t.status)}</Badge>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-neutral-600 dark:text-neutral-300">
+                              <span className="inline-flex items-center gap-1.5">
+                                <CalendarDays className="h-3.5 w-3.5 text-[#c6a15b]" />
+                                {formatDateRange(t.startDate, t.endDate)}
+                              </span>
+                              <span className="inline-flex items-center gap-1.5">
+                                <MapPin className="h-3.5 w-3.5 text-[#c6a15b]" />
+                                {formatEnumLabel(t.venueOrOnline)}
+                              </span>
+                              <span className="inline-flex items-center gap-1.5">
+                                <Users className="h-3.5 w-3.5 text-[#c6a15b]" />
+                                {t.maxSlots} Slots • {t._count?.entries ?? 0} Teams •{' '}
+                                {formatEnumLabel(t.format)}
+                              </span>
+                            </div>
+
+                            {(t.prizes?.summary ||
+                              t.prizes?.pool ||
+                              champions ||
+                              runnersUp ||
+                              qualifiedTeams.length > 0) && (
+                              <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+                                {(t.prizes?.summary || t.prizes?.pool) && (
+                                  <Badge tone="gold">
+                                    {t.prizes.summary || `Prizepool: ${t.prizes.pool}`}
+                                  </Badge>
+                                )}
+                                {champions && (
+                                  <Badge tone="success">Champions: {champions}</Badge>
+                                )}
+                                {runnersUp && (
+                                  <Badge tone="neutral">Runners Up: {runnersUp}</Badge>
+                                )}
+                                {qualifiedTeams.length > 0 && (
+                                  <Badge tone="success">
+                                    Qualified: {qualifiedTeams.join(', ')}
+                                  </Badge>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          <Link
+                            href={`/tournaments/${t.id}`}
+                            className="shrink-0 rounded-lg border border-neutral-300 bg-neutral-50 px-4 py-2 text-xs font-bold uppercase tracking-wider text-neutral-900 transition hover:border-[#c6a15b] hover:bg-[#c6a15b] hover:text-black dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:hover:border-[#c6a15b] dark:hover:bg-[#c6a15b] dark:hover:text-black"
+                          >
+                            View Results & Bracket →
+                          </Link>
+                        </div>
+
+                        {latestMatch && hasScores && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-2.5 text-xs dark:border-neutral-800 dark:bg-neutral-950">
+                            <span className="font-semibold text-neutral-700 dark:text-neutral-200">
+                              Latest Match: {latestMatch.teamA?.name || 'TBD'} (
+                              {latestMatch.teamAScore ?? 0}) vs {latestMatch.teamB?.name || 'TBD'} (
+                              {latestMatch.teamBScore ?? 0})
+                            </span>
+                            {latestMatch.winnerTeam && (
+                              <span className="font-bold text-emerald-500">
+                                Winner: {latestMatch.winnerTeam.name}
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
-                    )}
+                    </div>
                   </Card>
                 );
               })}

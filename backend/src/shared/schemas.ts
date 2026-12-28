@@ -185,6 +185,7 @@ export const playerVerificationSchema = z.object({
 export const teamCreateSchema = z.object({
   name: z.string().min(2).max(120),
   gameId: z.string().min(1),
+  logoUrl: z.string().url().optional().or(z.literal('')),
   leaderPlayerId: z.string().optional(),
   members: z
     .array(

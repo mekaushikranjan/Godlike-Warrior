@@ -95,9 +95,41 @@ export default function TournamentDetailPage() {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Users className="h-3.5 w-3.5 text-[#c6a15b]" />
-              {formatEnumLabel(tournament.format)} • Max {tournament.capPerCollege} teams/college
+              {formatEnumLabel(tournament.format)} • {tournament.maxSlots} Slots
+              {(tournament.type === 'OPEN' || tournament.eligibilityRules?.openForAll)
+                ? ' • Open for All'
+                : ` • Max ${tournament.capPerCollege} teams/college`}
             </span>
           </div>
+
+          {(tournament.prizes?.pool ||
+            tournament.prizes?.summary ||
+            tournament.prizes?.champions ||
+            tournament.prizes?.qualifiedTeams?.length > 0) && (
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+              {(tournament.prizes?.pool || tournament.prizes?.summary) && (
+                <span className="rounded-full border border-[#c6a15b]/40 bg-[#c6a15b]/15 px-3 py-1 font-bold text-[#f3d383]">
+                  {tournament.prizes.summary || `Prizepool: ${tournament.prizes.pool}`}
+                </span>
+              )}
+              {tournament.prizes?.champions && (
+                <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 font-bold text-emerald-300">
+                  Champions: {tournament.prizes.champions}
+                </span>
+              )}
+              {tournament.prizes?.runnersUp && (
+                <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 font-semibold text-neutral-200">
+                  Runners Up: {tournament.prizes.runnersUp}
+                </span>
+              )}
+              {Array.isArray(tournament.prizes?.qualifiedTeams) &&
+                tournament.prizes.qualifiedTeams.length > 0 && (
+                  <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 font-bold text-emerald-300">
+                    Qualified: {tournament.prizes.qualifiedTeams.join(', ')}
+                  </span>
+                )}
+            </div>
+          )}
 
           {tournament.sponsorOpen && (
             <div className="pt-2">
@@ -194,15 +226,18 @@ export default function TournamentDetailPage() {
         const displayedMatches = activeStage ? activeStage.matches || [] : allMatches;
         const displayedTeams = activeStage ? activeStage.teams || [] : tournament.entries || [];
 
+        const entryCount = tournament.entries?.length ?? 0;
+        const sponsorCount = tournament.sponsorApplications?.length ?? 0;
+
         const tabs: Array<{ id: PublicTab; label: string }> = [
           { id: 'OVERVIEW', label: 'Overview' },
           ...(groups.length > 0 ? [{ id: 'GROUPS' as PublicTab, label: `Groups (${groups.length})` }] : []),
           ...(groups.length > 0 ? [{ id: 'STANDINGS' as PublicTab, label: 'Standings' }] : []),
-          { id: 'BRACKETS', label: 'Brackets' },
-          { id: 'TEAMS', label: `Teams (${tournament.entries?.length ?? 0})` },
-          { id: 'MATCHES', label: `Matches (${activeMatches.length})` },
-          { id: 'RESULTS', label: `Results (${completedMatches.length})` },
-          { id: 'SPONSORS', label: `Sponsors (${tournament.sponsorApplications?.length ?? 0})` },
+          ...(bracketMatches.length > 0 ? [{ id: 'BRACKETS' as PublicTab, label: 'Brackets' }] : []),
+          ...(entryCount > 0 ? [{ id: 'TEAMS' as PublicTab, label: `Teams (${entryCount})` }] : []),
+          ...(activeMatches.length > 0 ? [{ id: 'MATCHES' as PublicTab, label: `Matches (${activeMatches.length})` }] : []),
+          ...(completedMatches.length > 0 ? [{ id: 'RESULTS' as PublicTab, label: `Results (${completedMatches.length})` }] : []),
+          ...(sponsorCount > 0 ? [{ id: 'SPONSORS' as PublicTab, label: `Sponsors (${sponsorCount})` }] : []),
         ];
 
         return (
@@ -227,87 +262,170 @@ export default function TournamentDetailPage() {
 
             {activeTab === 'GROUPS' && groups.length > 0 && (
               <div className="space-y-4">
-                <div className="flex flex-wrap gap-2">
-                  {groups.map((grp) => (
-                    <button
-                      key={grp.id}
-                      type="button"
-                      onClick={() => setActiveGroupId(grp.id)}
-                      className={`rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
-                        activeGroup?.id === grp.id
-                          ? 'gold-gradient text-black'
-                          : 'border border-neutral-300 text-neutral-600 dark:border-neutral-700 dark:text-neutral-300'
-                      }`}
-                    >
-                      {grp.name}
-                    </button>
-                  ))}
-                </div>
-                {activeGroup && (
-                  <div className="grid gap-6 lg:grid-cols-2">
-                    <Card className="space-y-3">
-                      <h3 className="font-display text-lg font-black uppercase text-[#c6a15b]">
-                        {activeGroup.name} — Standings
-                      </h3>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
-                          <thead>
-                            <tr className="border-b border-neutral-200 text-[10px] font-bold uppercase text-neutral-500 dark:border-neutral-800">
-                              <th className="py-2 pr-2">#</th>
-                              <th className="py-2 pr-2">Team</th>
-                              <th className="py-2 px-2 text-right">P</th>
-                              <th className="py-2 px-2 text-right">W</th>
-                              <th className="py-2 px-2 text-right">D</th>
-                              <th className="py-2 px-2 text-right">L</th>
-                              <th className="py-2 px-2 text-right">Diff</th>
-                              <th className="py-2 pl-2 text-right">Pts</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
-                            {(activeGroup.teams || []).map((st: any, i: number) => (
-                              <tr key={st.id} className={i < (activeGroup.qualifyCount ?? 2) ? 'bg-emerald-500/5' : ''}>
-                                <td className="py-2 pr-2 font-bold">{st.rank || i + 1}</td>
-                                <td className="py-2 pr-2 font-semibold">{st.team?.name}</td>
-                                <td className="py-2 px-2 text-right">{st.played ?? 0}</td>
-                                <td className="py-2 px-2 text-right">{st.wins ?? 0}</td>
-                                <td className="py-2 px-2 text-right">{st.draws ?? 0}</td>
-                                <td className="py-2 px-2 text-right">{st.losses ?? 0}</td>
-                                <td className="py-2 px-2 text-right">{(st.scoreFor ?? 0) - (st.scoreAgainst ?? 0)}</td>
-                                <td className="py-2 pl-2 text-right font-black text-[#c6a15b]">{st.points ?? 0}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </Card>
-                    <Card className="space-y-3">
-                      <h3 className="font-display text-lg font-black uppercase">
-                        {activeGroup.name} — Fixtures
-                      </h3>
-                      <div className="space-y-2">
-                        {(activeGroup.matches || []).map((m: any) => (
-                          <div key={m.id} className="flex items-center justify-between rounded-lg border border-neutral-200 px-3 py-2 text-xs dark:border-neutral-800">
-                            <div>
-                              <span className="text-[10px] font-bold uppercase text-neutral-400 mr-2">{m.bracketSlot}</span>
-                              <span className="font-semibold">{m.teamA?.name || 'TBD'}</span>
-                              <span className="mx-1.5 text-neutral-400">vs</span>
-                              <span className="font-semibold">{m.teamB?.name || 'TBD'}</span>
-                            </div>
-                            <div className="flex items-center gap-2 font-mono font-bold">
-                              <span>{m.teamAScore} – {m.teamBScore}</span>
-                              <Badge tone={statusTone(m.status)}>{formatEnumLabel(m.status)}</Badge>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </Card>
+                {groups.length > 1 && (
+                  <div className="flex flex-wrap gap-2">
+                    {groups.map((grp) => (
+                      <button
+                        key={grp.id}
+                        type="button"
+                        onClick={() => setActiveGroupId(grp.id)}
+                        className={`rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider transition cursor-pointer ${
+                          activeGroup?.id === grp.id
+                            ? 'gold-gradient text-black'
+                            : 'border border-neutral-300 text-neutral-600 dark:border-neutral-700 dark:text-neutral-300'
+                        }`}
+                      >
+                        {grp.name}
+                      </button>
+                    ))}
                   </div>
                 )}
+                {activeGroup && (() => {
+                  const sortedTeams = [...(activeGroup.teams || [])].sort(
+                    (a: any, b: any) =>
+                      (a.rank ?? 999) - (b.rank ?? 999) ||
+                      (b.points ?? 0) - (a.points ?? 0)
+                  );
+                  const sortedMatches = [...(activeGroup.matches || [])].sort(
+                    (a: any, b: any) =>
+                      (a.roundNumber ?? 0) - (b.roundNumber ?? 0) ||
+                      (a.matchNumber ?? 0) - (b.matchNumber ?? 0)
+                  );
+                  return (
+                    <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+                      <Card className="space-y-4 p-5 lg:col-span-6">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <div className="text-[10px] font-bold uppercase tracking-widest text-neutral-500">
+                              Group Standings
+                            </div>
+                            <h3 className="font-display text-xl font-black uppercase text-[#c6a15b]">
+                              {activeGroup.name}
+                            </h3>
+                          </div>
+                          <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-500">
+                            Top {activeGroup.qualifyCount ?? 2} Qualify
+                          </span>
+                        </div>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead>
+                              <tr className="border-b border-neutral-200 text-[10px] font-bold uppercase text-neutral-500 dark:border-neutral-800">
+                                <th className="py-2.5 pr-2">#</th>
+                                <th className="py-2.5 pr-2">Team</th>
+                                <th className="py-2.5 px-2 text-right">MP</th>
+                                <th className="py-2.5 px-2 text-right">W-L</th>
+                                <th className="py-2.5 px-2 text-right">GW-GL</th>
+                                <th className="py-2.5 px-2 text-right">GD</th>
+                                <th className="py-2.5 pl-2 text-right">Pts</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800/80">
+                              {sortedTeams.map((st: any, i: number) => {
+                                const diff = (st.scoreFor ?? 0) - (st.scoreAgainst ?? 0);
+                                const isQual = i < (activeGroup.qualifyCount ?? 2);
+                                return (
+                                  <tr
+                                    key={st.id}
+                                    className={isQual ? 'bg-emerald-500/5' : ''}
+                                  >
+                                    <td className="py-2.5 pr-2 font-bold tabular-nums">
+                                      <span className={isQual ? 'text-emerald-500' : ''}>
+                                        #{st.rank || i + 1}
+                                      </span>
+                                    </td>
+                                    <td className="py-2.5 pr-2 font-semibold text-neutral-900 dark:text-white">
+                                      {st.team?.name}
+                                    </td>
+                                    <td className="py-2.5 px-2 text-right tabular-nums">
+                                      {st.played ?? 0}
+                                    </td>
+                                    <td className="py-2.5 px-2 text-right tabular-nums">
+                                      {st.wins ?? 0}-{st.losses ?? 0}
+                                    </td>
+                                    <td className="py-2.5 px-2 text-right tabular-nums">
+                                      {st.scoreFor ?? 0}-{st.scoreAgainst ?? 0}
+                                    </td>
+                                    <td
+                                      className={`py-2.5 px-2 text-right font-semibold tabular-nums ${
+                                        diff > 0
+                                          ? 'text-emerald-500'
+                                          : diff < 0
+                                            ? 'text-rose-500'
+                                            : 'text-neutral-500'
+                                      }`}
+                                    >
+                                      {diff > 0 ? `+${diff}` : diff}
+                                    </td>
+                                    <td className="py-2.5 pl-2 text-right font-black tabular-nums text-[#c6a15b]">
+                                      {st.points ?? 0}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </Card>
+
+                      <Card className="space-y-4 p-5 lg:col-span-6">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <div className="text-[10px] font-bold uppercase tracking-widest text-neutral-500">
+                              Match Log
+                            </div>
+                            <h3 className="font-display text-xl font-black uppercase">
+                              Fixtures & Results ({sortedMatches.length})
+                            </h3>
+                          </div>
+                        </div>
+                        <div className="max-h-[440px] space-y-2 overflow-y-auto pr-1">
+                          {sortedMatches.map((m: any) => {
+                            const aWon = m.winnerTeamId && m.winnerTeamId === m.teamAId;
+                            const bWon = m.winnerTeamId && m.winnerTeamId === m.teamBId;
+                            return (
+                              <div
+                                key={m.id}
+                                className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-neutral-50/70 px-3.5 py-2.5 text-xs dark:border-neutral-800 dark:bg-neutral-950/60"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                                    <span>{m.bracketSlot || `R${m.roundNumber}-M${m.matchNumber}`}</span>
+                                    {m.playerStats?.forfeitedTeam && (
+                                      <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] text-amber-500">
+                                        Forfeit
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="mt-1 flex flex-wrap items-center gap-1.5 truncate">
+                                    <span className={aWon ? 'font-bold text-[#c6a15b]' : 'font-medium'}>
+                                      {m.teamA?.name || 'TBD'}
+                                    </span>
+                                    <span className="text-neutral-400">vs</span>
+                                    <span className={bWon ? 'font-bold text-[#c6a15b]' : 'font-medium'}>
+                                      {m.teamB?.name || 'TBD'}
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="flex shrink-0 items-center gap-2.5">
+                                  <span className="rounded-lg bg-neutral-200/80 px-2.5 py-1 font-mono text-xs font-black tabular-nums dark:bg-neutral-900">
+                                    {m.teamAScore ?? 0} – {m.teamBScore ?? 0}
+                                  </span>
+                                  <Badge tone={statusTone(m.status)}>{formatEnumLabel(m.status)}</Badge>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </Card>
+                    </div>
+                  );
+                })()}
               </div>
             )}
 
             {activeTab === 'STANDINGS' && (
-              <div className="grid gap-6 lg:grid-cols-2">
+              <div className={`grid gap-6 ${groups.length > 1 ? 'lg:grid-cols-2' : 'lg:grid-cols-1'}`}>
                 {groups.map((grp) => (
                   <Card key={grp.id} className="space-y-3">
                     <div className="flex items-center justify-between">
@@ -413,18 +531,23 @@ export default function TournamentDetailPage() {
               </div>
             )}
 
-            <div className="grid gap-6 lg:grid-cols-3">
-              <Card className="lg:col-span-2 space-y-4">
+            <div className={`grid gap-6 lg:items-start ${displayedTeams.length > 0 ? 'lg:grid-cols-3' : 'lg:grid-cols-1'}`}>
+              <Card className={`${displayedTeams.length > 0 ? 'lg:col-span-2' : ''} space-y-4 p-5`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-lg font-semibold">
-                    {activeTab === 'RESULTS'
-                      ? 'Completed Match Results'
-                      : activeTab === 'MATCHES'
-                        ? 'Upcoming & Live Matches'
-                        : activeStage
-                          ? `${activeStage.name} — Matches`
-                          : 'Matches & Bracket'}
-                  </h2>
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-widest text-neutral-500">
+                      {activeTab === 'OVERVIEW' ? 'Tournament Overview' : 'Schedule & Scores'}
+                    </div>
+                    <h2 className="font-display text-xl font-black uppercase">
+                      {activeTab === 'RESULTS'
+                        ? 'Completed Match Results'
+                        : activeTab === 'MATCHES'
+                          ? 'Upcoming & Live Matches'
+                          : activeStage
+                            ? `${activeStage.name} — Matches`
+                            : 'Tournament Details'}
+                    </h2>
+                  </div>
                   {activeStage && activeTab === 'OVERVIEW' && (
                     <div className="flex items-center gap-2">
                       <Badge tone="neutral">{formatEnumLabel(activeStage.format)}</Badge>
@@ -443,68 +566,162 @@ export default function TournamentDetailPage() {
                         ? activeMatches
                         : displayedMatches;
                   if (list.length === 0) {
+                    const igPosts: string[] = Array.isArray(tournament.eligibilityRules?.instagramPosts)
+                      ? tournament.eligibilityRules.instagramPosts
+                      : [];
                     return (
-                      <p className="text-sm text-neutral-600 dark:text-neutral-200">
-                        No matches available in this view yet.
-                      </p>
+                      <div className="space-y-4">
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                          <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3.5 dark:border-neutral-800 dark:bg-neutral-950">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Status</div>
+                            <div className="mt-1 text-sm font-bold">{formatEnumLabel(tournament.status)}</div>
+                          </div>
+                          <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3.5 dark:border-neutral-800 dark:bg-neutral-950">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Total Slots</div>
+                            <div className="mt-1 text-sm font-bold">{tournament.maxSlots} Slots</div>
+                          </div>
+                          <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3.5 dark:border-neutral-800 dark:bg-neutral-950">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Format</div>
+                            <div className="mt-1 text-sm font-bold">{formatEnumLabel(tournament.format)}</div>
+                          </div>
+                        </div>
+                        {tournament.eligibilityRules?.organizer && (
+                          <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-3.5 text-xs dark:border-neutral-800 dark:bg-neutral-950">
+                            <span className="font-bold uppercase tracking-wider text-neutral-500">Hosted By: </span>
+                            <span className="font-semibold text-neutral-900 dark:text-white">
+                              {tournament.eligibilityRules.organizer}
+                            </span>
+                          </div>
+                        )}
+                        {igPosts.length > 0 && (
+                          <div className="space-y-3">
+                            <div className="text-[10px] font-bold uppercase tracking-widest text-neutral-500">
+                              Official Highlights ({igPosts.length})
+                            </div>
+                            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                              {igPosts.map((rawItem: any, idx) => {
+                                const url = typeof rawItem === 'string' ? rawItem : rawItem?.url;
+                                const imageUrl = typeof rawItem === 'object' ? rawItem?.imageUrl : null;
+                                const match = typeof url === 'string' ? url.match(/instagram\.com\/(?:p|reel)\/([^/?#]+)/i) : null;
+                                const embedUrl = match ? `https://www.instagram.com/p/${match[1]}/embed/` : null;
+
+                                return (
+                                  <div
+                                    key={url || idx}
+                                    className="flex flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950"
+                                  >
+                                    {imageUrl ? (
+                                      <img
+                                        src={imageUrl}
+                                        alt={`Highlight #${idx + 1}`}
+                                        className="aspect-square w-full object-cover"
+                                        loading="lazy"
+                                      />
+                                    ) : embedUrl ? (
+                                      <iframe
+                                        src={embedUrl}
+                                        title={`Official Highlight #${idx + 1}`}
+                                        className="h-[420px] w-full border-0 bg-white dark:bg-neutral-950"
+                                        loading="lazy"
+                                        allowFullScreen
+                                      />
+                                    ) : null}
+                                    {url && (
+                                      <a
+                                        href={url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="flex items-center justify-between border-t border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700 transition hover:text-[#c6a15b] dark:border-neutral-800 dark:text-neutral-300"
+                                      >
+                                        <span>Highlight #{idx + 1}</span>
+                                        <span className="inline-flex items-center gap-1 text-[11px] text-[#c6a15b]">
+                                          Instagram <ExternalLink className="h-3 w-3" />
+                                        </span>
+                                      </a>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     );
                   }
                   return (
-                  <div className="space-y-3">
-                    {list.map((m: any) => (
-                      <div
-                        key={m.id}
-                        className="flex flex-col justify-between gap-2 rounded-lg border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-black sm:flex-row sm:items-center"
-                      >
-                        <div>
-                          <div className="flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-300">
-                            <span>{m.bracketSlot || `R${m.roundNumber}-M${m.matchNumber}`}</span>
-                            <Badge tone={statusTone(m.status)}>{formatEnumLabel(m.status)}</Badge>
-                          </div>
-                          {m.participants?.length > 0 ? (
-                            <div className="mt-1 text-xs font-semibold">
-                              Multi-Team Lobby ({m.participants.length} squads)
-                            </div>
-                          ) : (
-                            <>
-                              <div className="mt-1 font-semibold">
-                                {m.teamA?.name || 'TBD'} <span className="text-neutral-400">vs</span>{' '}
-                                {m.teamB?.name || 'BYE'}
+                    <div className="max-h-[500px] space-y-2.5 overflow-y-auto pr-1">
+                      {list.map((m: any) => {
+                        const aWon = m.winnerTeamId && m.winnerTeamId === m.teamAId;
+                        const bWon = m.winnerTeamId && m.winnerTeamId === m.teamBId;
+                        const showColleges =
+                          m.teamA?.college?.name &&
+                          m.teamB?.college?.name &&
+                          m.teamA.college.name !== m.teamB.college.name;
+                        return (
+                          <div
+                            key={m.id}
+                            className="flex flex-col justify-between gap-2 rounded-xl border border-neutral-200 bg-neutral-50/70 p-3.5 dark:border-neutral-800 dark:bg-neutral-950/60 sm:flex-row sm:items-center"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
+                                <span className="font-bold uppercase tracking-wider">
+                                  {m.bracketSlot || `R${m.roundNumber}-M${m.matchNumber}`}
+                                </span>
+                                <Badge tone={statusTone(m.status)}>{formatEnumLabel(m.status)}</Badge>
+                                {m.playerStats?.forfeitedTeam && (
+                                  <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-500">
+                                    Forfeit
+                                  </span>
+                                )}
                               </div>
-                              <div className="text-xs text-neutral-600 dark:text-neutral-300">
-                                {m.teamA?.college?.name} vs {m.teamB?.college?.name || '—'}
-                              </div>
-                            </>
-                          )}
-                        </div>
-                        <div className="text-right">
-                          <div className="text-xl font-bold tabular-nums">
-                            {m.teamAScore} – {m.teamBScore}
-                          </div>
-                          {m.winnerTeam && (
-                            <div className="text-xs text-emerald-500">
-                              Winner: {m.winnerTeam.name}
+                              {m.participants?.length > 0 ? (
+                                <div className="mt-1 text-xs font-semibold">
+                                  Multi-Team Lobby ({m.participants.length} squads)
+                                </div>
+                              ) : (
+                                <>
+                                  <div className="mt-1 text-sm">
+                                    <span className={aWon ? 'font-bold text-[#c6a15b]' : 'font-semibold'}>
+                                      {m.teamA?.name || 'TBD'}
+                                    </span>{' '}
+                                    <span className="text-neutral-400">vs</span>{' '}
+                                    <span className={bWon ? 'font-bold text-[#c6a15b]' : 'font-semibold'}>
+                                      {m.teamB?.name || 'BYE'}
+                                    </span>
+                                  </div>
+                                  {showColleges && (
+                                    <div className="text-xs text-neutral-500 dark:text-neutral-400">
+                                      {m.teamA.college.name} vs {m.teamB.college.name}
+                                    </div>
+                                  )}
+                                </>
+                              )}
                             </div>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                            <div className="shrink-0 text-right">
+                              <div className="font-mono text-lg font-black tabular-nums">
+                                {m.teamAScore ?? 0} – {m.teamBScore ?? 0}
+                              </div>
+                              {m.winnerTeam && (
+                                <div className="text-[11px] font-semibold text-emerald-500">
+                                  Winner: {m.winnerTeam.name}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   );
                 })()}
               </Card>
 
-              <Card className="space-y-3">
-                <h2 className="text-lg font-semibold">
+              {displayedTeams.length > 0 && (
+              <Card className="space-y-3 p-5">
+                <h2 className="font-display text-lg font-black uppercase">
                   {activeStage ? `${activeStage.name} Teams` : 'Registered Teams'} (
                   {displayedTeams.length})
                 </h2>
-                {displayedTeams.length === 0 ? (
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                    No teams assigned to this stage yet.
-                  </p>
-                ) : (
-                  <div className="space-y-2">
+                <div className="max-h-[500px] space-y-2 overflow-y-auto pr-1">
                     {displayedTeams.map((item: any) => {
                       const team = item.team;
                       const college = item.college || team?.college;
@@ -531,8 +748,8 @@ export default function TournamentDetailPage() {
                       );
                     })}
                   </div>
-                )}
               </Card>
+              )}
             </div>
               </>
             )}

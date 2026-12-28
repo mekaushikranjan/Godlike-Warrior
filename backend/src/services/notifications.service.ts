@@ -7,12 +7,10 @@ import { emitUserNotification } from '../lib/realtime';
 export interface NotificationJobPayload {
   userId?: string;
   email?: string;
-  phone?: string;
   title: string;
   message: string;
   category: string;
   link?: string;
-  dltTemplateId?: string;
 }
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
@@ -54,30 +52,6 @@ async function deliverNotification(payload: NotificationJobPayload) {
       console.log(`[EMAIL-DEV] To=${payload.email} Subject="${payload.title}" Body="${payload.message}"`);
     }
   }
-
-  if (payload.phone) {
-    if (process.env.MSG91_AUTH_KEY) {
-      // MSG91 Indian DLT SMS Flow API
-      await fetch('https://control.msg91.com/api/v5/flow/', {
-        method: 'POST',
-        headers: {
-          authkey: process.env.MSG91_AUTH_KEY,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({
-          template_id: payload.dltTemplateId || process.env.MSG91_DLT_OTP_TEMPLATE_ID,
-          sender: process.env.MSG91_SENDER_ID || 'CLGESP',
-          short_url: '0',
-          mobiles: payload.phone.replace('+', ''),
-          var1: payload.message,
-        }),
-      });
-    } else {
-      console.log(
-        `[SMS-MSG91-DLT-DEV] To=${payload.phone} Template=${payload.dltTemplateId || 'DEFAULT'} Msg="${payload.message}"`
-      );
-    }
-  }
 }
 
 let notificationQueue: Queue | null = null;
@@ -103,6 +77,13 @@ export function initNotificationQueue() {
   } catch (err) {
     console.warn('Redis/BullMQ unavailable; using direct async notification dispatch.', err);
     notificationQueue = null;
+  }
+}
+
+async function runInBatches<T>(items: T[], batchSize: number, fn: (item: T) => Promise<void>) {
+  for (let i = 0; i < items.length; i += batchSize) {
+    const chunk = items.slice(i, i + batchSize);
+    await Promise.allSettled(chunk.map((item) => fn(item)));
   }
 }
 
@@ -201,15 +182,166 @@ export async function notifySubscribersOfTournament(tournament: {
     `View details & bracket: ${tournamentUrl}`,
   ].join('\n');
 
-  await Promise.allSettled(
-    subscribers.map((sub) =>
-      dispatchNotification({
-        email: sub.email,
-        title,
-        message,
-        category: 'TOURNAMENT_ANNOUNCEMENT',
-        link: `/tournaments/${tournament.id}`,
+  await runInBatches(subscribers, 5, (sub) =>
+    dispatchNotification({
+      email: sub.email,
+      title,
+      message,
+      category: 'TOURNAMENT_ANNOUNCEMENT',
+      link: `/tournaments/${tournament.id}`,
+    })
+  );
+}
+
+/**
+ * Notify a single user by userId (fetches email automatically for email + in-app + Socket.IO delivery).
+ */
+export async function notifyUserById(
+  userId: string,
+  opts: { title: string; message: string; category: string; link?: string }
+) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, email: true, isActive: true, isSuspended: true },
+  });
+  if (!user || !user.isActive) return;
+
+  await dispatchNotification({
+    userId: user.id,
+    email: user.email ?? undefined,
+    title: opts.title,
+    message: opts.message,
+    category: opts.category,
+    link: opts.link,
+  });
+}
+
+/**
+ * Notify all active members, team leaders, and college admins for a set of teams.
+ * Deduplicates recipients by userId/email so nobody gets duplicate alerts.
+ */
+export async function notifyTeamsParticipantsAndAdmins(
+  teamIds: string[],
+  opts: {
+    title: string;
+    message: string;
+    category: string;
+    link?: string;
+    includeMembers?: boolean;
+    includeCollegeAdmins?: boolean;
+  }
+) {
+  const uniqueIds = Array.from(new Set(teamIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return;
+
+  const teams = await prisma.team.findMany({
+    where: { id: { in: uniqueIds } },
+    include: {
+      college: {
+        include: { adminUser: { select: { id: true, email: true } } },
+      },
+      leaderPlayer: { select: { userId: true, email: true } },
+      members:
+        opts.includeMembers !== false
+          ? {
+              where: { status: { in: ['ACTIVE', 'SUBSTITUTE', 'LOCKED'] } },
+              include: { player: { select: { userId: true, email: true } } },
+            }
+          : false,
+    },
+  });
+
+  const recipients = new Map<string, { userId?: string; email?: string }>();
+  const addRecipient = (userId?: string | null, email?: string | null) => {
+    if (!userId && !email) return;
+    const key = userId ? `u:${userId}` : `e:${email!.toLowerCase()}`;
+    if (!recipients.has(key)) {
+      recipients.set(key, {
+        userId: userId ?? undefined,
+        email: email ?? undefined,
+      });
+    }
+  };
+
+  for (const team of teams) {
+    if (team.leaderPlayer) {
+      addRecipient(team.leaderPlayer.userId, team.leaderPlayer.email);
+    }
+    if (opts.includeMembers !== false && Array.isArray(team.members)) {
+      for (const m of team.members as any[]) {
+        if (m.player) addRecipient(m.player.userId, m.player.email);
+      }
+    }
+    if (opts.includeCollegeAdmins !== false && team.college?.adminUser) {
+      addRecipient(team.college.adminUser.id, team.college.adminUser.email);
+    }
+  }
+
+  await runInBatches(Array.from(recipients.values()), 5, (r) =>
+    dispatchNotification({
+      userId: r.userId,
+      email: r.email,
+      title: opts.title,
+      message: opts.message,
+      category: opts.category,
+      link: opts.link,
+    })
+  );
+}
+
+/**
+ * Broadcast an announcement to the target audience (ALL, COLLEGE_ADMINS, or COLLEGE_PLAYERS).
+ */
+export async function notifyAnnouncementAudience(opts: {
+  audience: string;
+  collegeId?: string | null;
+  title: string;
+  message: string;
+  link?: string;
+}) {
+  if (opts.audience === 'COLLEGE_PLAYERS' && opts.collegeId) {
+    const players = await prisma.player.findMany({
+      where: { collegeId: opts.collegeId, isSuspended: false },
+      select: { userId: true, email: true },
+    });
+    const seen = new Set<string>();
+    await Promise.allSettled(
+      players.map((p) => {
+        const key = p.userId || p.email;
+        if (!key || seen.has(key)) return Promise.resolve();
+        seen.add(key);
+        return dispatchNotification({
+          userId: p.userId ?? undefined,
+          email: p.email,
+          title: opts.title,
+          message: opts.message,
+          category: 'ANNOUNCEMENT',
+          link: opts.link || '/dashboard',
+        });
       })
-    )
+    );
+    return;
+  }
+
+  const where =
+    opts.audience === 'COLLEGE_ADMINS'
+      ? { role: 'COLLEGE_ADMIN' as const, isActive: true, isSuspended: false }
+      : { isActive: true, isSuspended: false };
+
+  const users = await prisma.user.findMany({
+    where,
+    select: { id: true, email: true },
+    take: 500,
+  });
+
+  await runInBatches(users, 5, (u) =>
+    dispatchNotification({
+      userId: u.id,
+      email: u.email ?? undefined,
+      title: opts.title,
+      message: opts.message,
+      category: 'ANNOUNCEMENT',
+      link: opts.link || '/dashboard',
+    })
   );
 }

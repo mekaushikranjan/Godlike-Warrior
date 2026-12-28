@@ -535,17 +535,17 @@ export default async function AboutPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-3">
+            <div className="flex w-full shrink-0 flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center">
               <Link
                 href="/tournaments"
-                className="gold-gradient inline-flex items-center gap-2 rounded-xl px-6 py-3 text-xs font-bold uppercase tracking-widest text-black shadow transition"
+                className="gold-gradient inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-6 py-3 text-xs font-bold uppercase tracking-widest text-black shadow transition"
               >
                 Explore Tournaments
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4 shrink-0" />
               </Link>
               <Link
                 href="/sponsors"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-5 py-3 text-xs font-bold uppercase tracking-widest text-white transition hover:border-[#c6a15b] hover:text-[#f3d383]"
+                className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/20 bg-white/5 px-6 py-3 text-xs font-bold uppercase tracking-widest text-white transition hover:border-[#c6a15b] hover:text-[#f3d383]"
               >
                 Partner / Sponsor
               </Link>

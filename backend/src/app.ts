@@ -85,12 +85,26 @@ export function createApp() {
   app.use('/api/v1/admin', webhookRoutes);
 
   app.get('/api/v1/notifications', authenticate, async (req, res) => {
-    const notifications = await prisma.notification.findMany({
-      where: { userId: req.user!.id },
-      orderBy: { createdAt: 'desc' },
-      take: 30,
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit || 30)));
+    const [notifications, unreadCount] = await Promise.all([
+      prisma.notification.findMany({
+        where: { userId: req.user!.id },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+      }),
+      prisma.notification.count({
+        where: { userId: req.user!.id, readAt: null },
+      }),
+    ]);
+    return res.json({ notifications, unreadCount });
+  });
+
+  app.post('/api/v1/notifications/read-all', authenticate, async (req, res) => {
+    const result = await prisma.notification.updateMany({
+      where: { userId: req.user!.id, readAt: null },
+      data: { readAt: new Date() },
     });
-    return res.json({ notifications });
+    return res.json({ ok: true, updatedCount: result.count });
   });
 
   app.post('/api/v1/notifications/:id/read', authenticate, async (req, res) => {

@@ -1119,6 +1119,27 @@ export function GamesSeasonsTab({
     }
   }
 
+  async function updateGameSpotlightImage(game: any, file: File | undefined) {
+    if (!file) return;
+    onNotify(null, null);
+    try {
+      const spotlightImageUrl = await uploadMediaToR2(file, 'games');
+      await apiFetch(`/games/${game.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          scoringConfig: {
+            ...(game.scoringConfig && typeof game.scoringConfig === 'object' ? game.scoringConfig : {}),
+            spotlightImageUrl,
+          },
+        }),
+      });
+      onNotify('Competitive Circuit section image updated.');
+      await onReload();
+    } catch (e: any) {
+      onNotify(null, e.message);
+    }
+  }
+
   async function createSeason(e: React.FormEvent) {
     e.preventDefault();
     onNotify(null, null);
@@ -1351,6 +1372,16 @@ export function GamesSeasonsTab({
                       type="file"
                       accept=".jpg,.jpeg,.png,.webp"
                       onChange={(e) => updateGameBanner(g.id, e.target.files?.[0])}
+                      className="hidden"
+                    />
+                  </label>
+                  <label className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2 py-1 text-[11px] font-semibold hover:border-[#c6a15b] dark:border-neutral-700 cursor-pointer">
+                    <Upload className="h-3 w-3 text-[#c6a15b]" />
+                    <span>{g.scoringConfig?.spotlightImageUrl ? 'Change Circuit Img' : 'Circuit Img'}</span>
+                    <input
+                      type="file"
+                      accept=".jpg,.jpeg,.png,.webp"
+                      onChange={(e) => updateGameSpotlightImage(g, e.target.files?.[0])}
                       className="hidden"
                     />
                   </label>

@@ -8,6 +8,7 @@ import {
   requirePermission,
 } from '../middleware/auth';
 import { recordAuditLog } from '../lib/audit';
+import { dispatchNotification, notifyTeamsParticipantsAndAdmins } from '../services/notifications.service';
 
 const router = Router();
 
@@ -148,6 +149,15 @@ router.post('/players/:id/verify', authenticate, requireAdminTotp, async (req, r
     ipAddress: req.ip,
   });
 
+  await dispatchNotification({
+    userId: player.userId ?? undefined,
+    email: player.email,
+    title: `Player Verification: ${parsed.data.status}`,
+    message: `Your player profile status is now ${parsed.data.status}.${parsed.data.reason ? ` Reason: ${parsed.data.reason}` : ''}`,
+    category: 'PLAYER_VERIFICATION',
+    link: '/profile',
+  });
+
   return res.json({ player: updated });
 });
 
@@ -233,6 +243,7 @@ router.post(
         collegeId,
         gameId: parsed.data.gameId,
         name: parsed.data.name,
+        logoUrl: parsed.data.logoUrl || null,
         leaderPlayerId: parsed.data.leaderPlayerId || null,
         members: {
           create: parsed.data.members.map((m) => ({
@@ -249,6 +260,20 @@ router.post(
   }
 );
 
+router.patch('/teams/:id/logo', authenticate, requireAdminTotp, async (req, res) => {
+  const team = await prisma.team.findUnique({ where: { id: req.params.id } });
+  if (!team) return res.status(404).json({ error: 'Team not found' });
+  if (!assertCollegeOwnership(req, team.collegeId)) {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
+  const logoUrl = req.body?.logoUrl ? String(req.body.logoUrl).trim() : null;
+  const updated = await prisma.team.update({
+    where: { id: team.id },
+    data: { logoUrl },
+  });
+  return res.json({ team: updated });
+});
+
 router.post('/teams/:id/lock', authenticate, requireAdminTotp, async (req, res) => {
   const team = await prisma.team.findUnique({ where: { id: req.params.id } });
   if (!team) return res.status(404).json({ error: 'Team not found' });
@@ -260,6 +285,15 @@ router.post('/teams/:id/lock', authenticate, requireAdminTotp, async (req, res) 
     where: { id: team.id },
     data: { rosterLocked: Boolean(req.body.locked ?? true) },
   });
+
+  await notifyTeamsParticipantsAndAdmins([team.id], {
+    title: `Team Roster ${updated.rosterLocked ? 'Locked' : 'Unlocked'}: ${team.name}`,
+    message: `Your team "${team.name}" roster has been ${updated.rosterLocked ? 'locked' : 'unlocked'} by an administrator.`,
+    category: 'TEAM_ROSTER',
+    link: '/dashboard',
+    includeCollegeAdmins: false,
+  });
+
   return res.json({ team: updated });
 });
 
@@ -274,6 +308,15 @@ router.post('/teams/:id/disband', authenticate, requireAdminTotp, async (req, re
     where: { id: team.id },
     data: { isDisbanded: true },
   });
+
+  await notifyTeamsParticipantsAndAdmins([team.id], {
+    title: `Team Disbanded: ${team.name}`,
+    message: `Team "${team.name}" has been disbanded by an administrator.`,
+    category: 'TEAM_ROSTER',
+    link: '/dashboard',
+    includeCollegeAdmins: false,
+  });
+
   return res.json({ team: updated });
 });
 

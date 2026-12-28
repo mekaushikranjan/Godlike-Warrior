@@ -21,6 +21,8 @@ import {
   notifyAllSuperAdmins,
   notifyCollegeAdmins,
   notifySubscribersOfTournament,
+  notifyTeamsParticipantsAndAdmins,
+  notifyUserById,
 } from '../services/notifications.service';
 import {
   allocateTeamsToGroups,
@@ -727,9 +729,19 @@ router.post('/entries/:entryId/decision', authenticate, requireAdminTotp, async 
     }
   }
 
-  const updated = await prisma.tournamentEntry.update({
-    where: { id: entry.id },
-    data: { status, ...(seed !== undefined ? { seed: Number(seed) } : {}), decisionNote },
+  const updated = await prisma.$transaction(async (tx) => {
+    const row = await tx.tournamentEntry.update({
+      where: { id: entry.id },
+      data: { status, ...(seed !== undefined ? { seed: Number(seed) } : {}), decisionNote },
+    });
+    return row;
+  });
+
+  await notifyTeamsParticipantsAndAdmins([entry.teamId], {
+    title: `Tournament Entry ${status}: ${entry.tournament.name}`,
+    message: `Your team entry for "${entry.tournament.name}" has been updated to ${status}.${decisionNote ? ` Note: ${decisionNote}` : ''}`,
+    category: 'TOURNAMENT_ENTRY',
+    link: `/tournaments/${entry.tournamentId}`,
   });
 
   return res.json({ entry: updated });
@@ -852,6 +864,15 @@ router.post('/matches/:matchId/score', authenticate, requireAdminTotp, async (re
     triggerOutboxDrain();
     cacheDelPrefix('pub:').catch(() => {});
   emitBracketUpdate(match.tournamentId, { action: 'SCORE_UPDATED', match: updated });
+
+  const matchTeamIds = [updated.teamAId, updated.teamBId].filter(Boolean) as string[];
+  notifyTeamsParticipantsAndAdmins(matchTeamIds, {
+    title: `Match Result Recorded: ${match.tournament.name}`,
+    message: `Match ${updated.bracketSlot || updated.id} score recorded (${updated.teamAScore ?? 0} - ${updated.teamBScore ?? 0}).`,
+    category: 'MATCH_RESULT',
+    link: `/tournaments/${match.tournamentId}`,
+  }).catch((err) => console.error('Match result notify failed:', err));
+
   return res.json({ match: updated });
 });
 
@@ -990,6 +1011,22 @@ router.post(
     });
 
     emitBracketUpdate(updatedMatch.tournamentId, { action: 'SCORE_CORRECTED', match: updatedMatch });
+
+    notifyUserById(proposal.proposedByUserId, {
+      title: 'Score Correction Approved',
+      message: `Your locked score correction for match ${updatedMatch.bracketSlot || updatedMatch.id} was approved (${updatedMatch.teamAScore ?? 0} - ${updatedMatch.teamBScore ?? 0}).`,
+      category: 'SCORE_CORRECTION',
+      link: `/tournaments/${updatedMatch.tournamentId}`,
+    }).catch((err) => console.error('Correction proposer notify failed:', err));
+
+    const correctedTeamIds = [updatedMatch.teamAId, updatedMatch.teamBId].filter(Boolean) as string[];
+    notifyTeamsParticipantsAndAdmins(correctedTeamIds, {
+      title: 'Match Score Corrected',
+      message: `Match ${updatedMatch.bracketSlot || updatedMatch.id} score was corrected under Four-Eyes approval to ${updatedMatch.teamAScore ?? 0} - ${updatedMatch.teamBScore ?? 0}.`,
+      category: 'SCORE_CORRECTION',
+      link: `/tournaments/${updatedMatch.tournamentId}`,
+    }).catch((err) => console.error('Correction teams notify failed:', err));
+
     return res.json({ proposal: updatedProposal, match: updatedMatch });
   }
 );
@@ -1088,6 +1125,13 @@ router.post(
       afterValue: { status: dispute.status, ruling, penaltyApplied },
       reason: ruling,
       ipAddress: req.ip,
+    });
+
+    await notifyUserById(dispute.raisedByUserId, {
+      title: `Dispute ${dispute.status}: Ruling Issued`,
+      message: `Your dispute has been marked ${dispute.status}.${ruling ? ` Ruling: ${ruling}` : ''}${penaltyApplied ? ` Penalty: ${penaltyApplied}` : ''}`,
+      category: 'DISPUTE_RULING',
+      link: '/dashboard',
     });
 
     return res.json({ dispute });
@@ -1256,6 +1300,26 @@ router.post(
         }),
       ]);
       qualifiedFromStageId = sourceStage.id;
+
+      const eliminatedTeamIds = sourceStage.teams
+        .map((t) => t.teamId)
+        .filter((tid) => !selectedTeamIds.includes(tid));
+
+      notifyTeamsParticipantsAndAdmins(selectedTeamIds, {
+        title: `Qualified for ${stage.name}!`,
+        message: `Congratulations! Your team qualified from "${sourceStage.name}" and advanced to "${stage.name}".`,
+        category: 'STAGE_QUALIFICATION',
+        link: `/tournaments/${req.params.id}`,
+      }).catch((err) => console.error('Stage qualification notify failed:', err));
+
+      if (eliminatedTeamIds.length > 0) {
+        notifyTeamsParticipantsAndAdmins(eliminatedTeamIds, {
+          title: `Stage Completed: ${sourceStage.name}`,
+          message: `"${sourceStage.name}" has concluded. Thank you for competing!`,
+          category: 'STAGE_ELIMINATION',
+          link: `/tournaments/${req.params.id}`,
+        }).catch((err) => console.error('Stage elimination notify failed:', err));
+      }
     } else if (mode === 'MANUAL') {
       selectedTeamIds = Array.isArray(teamIds) ? teamIds : [];
     }
@@ -1366,6 +1430,16 @@ router.post(
       stageId: stage.id,
       matches: created.length,
     });
+
+    notifyTeamsParticipantsAndAdmins(
+      stage.teams.map((t) => t.teamId),
+      {
+        title: `Matches Seeded: ${stage.name}`,
+        message: `Fixtures for "${stage.name}" (${created.length} match${created.length === 1 ? '' : 'es'}) are now live.`,
+        category: 'STAGE_MATCHES_SEEDED',
+        link: `/tournaments/${stage.tournamentId}`,
+      }
+    ).catch((err) => console.error('Stage seeded notify failed:', err));
 
     return res.status(201).json({ seededMatches: created.length, matches: created });
   }
@@ -1675,6 +1749,17 @@ router.post(
 
     cacheDelPrefix('pub:').catch(() => {});
     emitBracketUpdate(req.params.id, { action: 'FIXTURES_GENERATED', groupId: group.id, matches: created.length });
+
+    notifyTeamsParticipantsAndAdmins(
+      group.teams.map((t) => t.teamId),
+      {
+        title: `Group Fixtures Live: ${group.code}`,
+        message: `Round-robin fixtures for ${group.code} (${created.length} matches) have been generated.`,
+        category: 'GROUP_FIXTURES',
+        link: `/tournaments/${req.params.id}`,
+      }
+    ).catch((err) => console.error('Group fixtures notify failed:', err));
+
     return res.status(201).json({ matches: created });
   }
 );
@@ -1839,6 +1924,14 @@ router.post(
     triggerOutboxDrain();
     cacheDelPrefix('pub:').catch(() => {});
     emitBracketUpdate(tournament.id, { action: 'KNOCKOUT_QUALIFIED', stageId: result.stage.id });
+
+    notifyTeamsParticipantsAndAdmins(result.qualifiedTeamIds, {
+      title: `Qualified for Knockout Finals: ${tournament.name}`,
+      message: `Congratulations! Your team qualified from the group stage and is seeded in "${result.stage.name}" for ${tournament.name}.`,
+      category: 'KNOCKOUT_QUALIFICATION',
+      link: `/tournaments/${tournament.id}`,
+    }).catch((err) => console.error('Knockout qualification notify failed:', err));
+
     return res.status(201).json(result);
   }
 );
@@ -1897,6 +1990,17 @@ router.post(
     triggerOutboxDrain();
     cacheDelPrefix('pub:').catch(() => {});
     emitBracketUpdate(tournament.id, { action: 'BRACKET_SEEDED', matches: matches.totalMatches });
+
+    notifyTeamsParticipantsAndAdmins(
+      entries.map((e) => e.teamId),
+      {
+        title: `Bracket Seeded: ${tournament.name}`,
+        message: `The ${format} bracket for ${tournament.name} has been seeded (${matches.totalMatches} matches).`,
+        category: 'BRACKET_SEEDED',
+        link: `/tournaments/${tournament.id}`,
+      }
+    ).catch((err) => console.error('Bracket seeded notify failed:', err));
+
     return res.status(201).json({ matches });
   }
 );

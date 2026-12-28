@@ -5,7 +5,7 @@ import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { readEncryptedFile, saveEncryptedFile } from '../services/storage.service';
 import { recordAuditLog } from '../lib/audit';
-import { notifyCollegeAdmins } from '../services/notifications.service';
+import { dispatchNotification, notifyCollegeAdmins } from '../services/notifications.service';
 
 const router = Router();
 const upload = multer({
@@ -558,7 +558,7 @@ router.get('/teams/college', async (req, res) => {
 
 // Player creates a team (becomes leader; awaits College Admin approval per §9)
 router.post('/teams', async (req, res) => {
-  const { name, gameId, description } = req.body;
+  const { name, gameId, description, logoUrl } = req.body;
   if (!name || !gameId) return res.status(400).json({ error: 'name and gameId required' });
 
   const player = await prisma.player.findUnique({ where: { userId: req.user!.id } });
@@ -589,6 +589,7 @@ router.post('/teams', async (req, res) => {
       gameId,
       name: String(name).trim(),
       description: description || null,
+      logoUrl: logoUrl ? String(logoUrl).trim() : null,
       joinCode,
       leaderPlayerId: player.id,
       isApproved: false,
@@ -603,6 +604,14 @@ router.post('/teams', async (req, res) => {
     },
     include: { game: true, members: true },
   });
+
+  await notifyCollegeAdmins(
+    [player.collegeId],
+    `New Team Created: ${team.name}`,
+    `${player.fullName} created team "${team.name}" (${team.game.name}) awaiting college review.`,
+    'TEAM_CREATED',
+    '/college-admin'
+  );
 
   return res.status(201).json({ team });
 });
@@ -655,7 +664,48 @@ router.post('/teams/request-join', async (req, res) => {
     },
   });
 
+  if (team.leaderPlayerId && team.leaderPlayerId !== player.id) {
+    const leader = await prisma.player.findUnique({
+      where: { id: team.leaderPlayerId },
+      select: { userId: true, email: true },
+    });
+    if (leader) {
+      await dispatchNotification({
+        userId: leader.userId ?? undefined,
+        email: leader.email,
+        title: joinCode ? `Player Joined ${team.name}` : `Join Request for ${team.name}`,
+        message: joinCode
+          ? `${player.fullName} joined your team "${team.name}" using the join code.`
+          : `${player.fullName} requested to join your team "${team.name}". Review it from your dashboard.`,
+        category: 'TEAM_JOIN_REQUEST',
+        link: '/dashboard',
+      });
+    }
+  }
+
   return res.status(201).json({ membership });
+});
+
+// Team Leader: update team logo before roster lock
+router.patch('/teams/:teamId/logo', async (req, res) => {
+  const player = await prisma.player.findUnique({ where: { userId: req.user!.id } });
+  if (!player) return res.status(403).json({ error: 'Player record not found' });
+
+  const team = await prisma.team.findUnique({ where: { id: req.params.teamId } });
+  if (!team) return res.status(404).json({ error: 'Team not found' });
+  if (team.leaderPlayerId !== player.id) {
+    return res.status(403).json({ error: 'Only the team leader can update the team logo.' });
+  }
+  if (team.rosterLocked) {
+    return res.status(409).json({ error: 'Locked rosters cannot be edited by the team leader.' });
+  }
+
+  const logoUrl = req.body?.logoUrl ? String(req.body.logoUrl).trim() : null;
+  const updated = await prisma.team.update({
+    where: { id: team.id },
+    data: { logoUrl },
+  });
+  return res.json({ team: updated });
 });
 
 // Team Leader controls (Player Guide §9)
@@ -688,6 +738,35 @@ router.post('/teams/:teamId/leader-action', async (req, res) => {
       where: { id: team.id },
       data: { leaderPlayerId: targetPlayerId },
     });
+  }
+
+  if (targetPlayerId && ['APPROVE_MEMBER', 'REMOVE_MEMBER', 'TRANSFER_LEADERSHIP'].includes(action)) {
+    const targetPlayer = await prisma.player.findUnique({
+      where: { id: targetPlayerId },
+      select: { userId: true, email: true },
+    });
+    if (targetPlayer) {
+      const actionTitle =
+        action === 'APPROVE_MEMBER'
+          ? `Approved for ${team.name}`
+          : action === 'REMOVE_MEMBER'
+            ? `Removed from ${team.name}`
+            : `Team Leadership Transferred: ${team.name}`;
+      const actionMsg =
+        action === 'APPROVE_MEMBER'
+          ? `You have been approved to join team "${team.name}".`
+          : action === 'REMOVE_MEMBER'
+            ? `You have been removed from team "${team.name}" by the team leader.`
+            : `You are now the Team Leader of "${team.name}".`;
+      await dispatchNotification({
+        userId: targetPlayer.userId ?? undefined,
+        email: targetPlayer.email,
+        title: actionTitle,
+        message: actionMsg,
+        category: 'TEAM_ROSTER',
+        link: '/dashboard',
+      });
+    }
   }
 
   return res.json({ ok: true });

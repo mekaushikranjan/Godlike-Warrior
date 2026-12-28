@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useSidebar } from './app-shell';
+import { NotificationBell } from './notification-bell';
 
 interface NavItem {
   href: string;
@@ -181,6 +182,7 @@ export function Navbar() {
 
           {user || authPendingOnProtected ? (
             <>
+              {!authPendingOnProtected && <NotificationBell variant="sidebar" />}
               {!isSuperAdmin && !authPendingOnProtected && (
                 <Link
                   href="/profile"
@@ -243,14 +245,17 @@ export function Navbar() {
           </Link>
         </div>
 
-        <button
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          className="rounded-lg p-2 text-neutral-700 dark:text-white cursor-pointer"
-          aria-label="Toggle theme"
-        >
-          <Sun className="hidden h-4 w-4 dark:block" />
-          <Moon className="block h-4 w-4 dark:hidden" />
-        </button>
+        <div className="flex items-center gap-1">
+          <NotificationBell variant="mobile" />
+          <button
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            className="rounded-lg p-2 text-neutral-700 dark:text-white cursor-pointer"
+            aria-label="Toggle theme"
+          >
+            <Sun className="hidden h-4 w-4 dark:block" />
+            <Moon className="block h-4 w-4 dark:hidden" />
+          </button>
+        </div>
       </header>
 
       {/* Mobile Slide-Out Sidebar Drawer (Fixed Top Header + Scrollable Middle + Fixed Footer) */}

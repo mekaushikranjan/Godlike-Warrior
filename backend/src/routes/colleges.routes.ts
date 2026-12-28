@@ -17,7 +17,7 @@ import {
 import { recordAuditLog } from '../lib/audit';
 import { readEncryptedFile, saveEncryptedFile } from '../services/storage.service';
 import { generateAuthorisationPdf } from '../services/pdf.service';
-import { dispatchNotification, notifyAllSuperAdmins } from '../services/notifications.service';
+import { dispatchNotification, notifyAllSuperAdmins, notifyAnnouncementAudience } from '../services/notifications.service';
 import { expireElapsedCollegeAdmins, parseCourseEndMonth } from '../services/college-tenure.service';
 
 const router = Router();
@@ -598,6 +598,15 @@ router.post(
         audience: 'COLLEGE_PLAYERS',
       },
     });
+
+    notifyAnnouncementAudience({
+      audience: 'COLLEGE_PLAYERS',
+      collegeId: college.id,
+      title: `[${college.name}] ${title}`,
+      message,
+      link: '/dashboard',
+    }).catch((err) => console.error('College announcement notify failed:', err));
+
     return res.status(201).json({ announcement });
   }
 );

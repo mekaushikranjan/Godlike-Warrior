@@ -10,7 +10,7 @@ import { prisma } from '../lib/prisma';
 import { cacheDelPrefix } from '../lib/cache';
 import { authenticate, requireAdminTotp, requirePermission } from '../middleware/auth';
 import { recordAuditLog } from '../lib/audit';
-import { dispatchNotification, notifyAllSuperAdmins } from '../services/notifications.service';
+import { dispatchNotification, notifyAllSuperAdmins, notifyAnnouncementAudience, notifyUserById } from '../services/notifications.service';
 
 const router = Router();
 
@@ -140,14 +140,23 @@ router.post('/content', requirePermission(PERMISSIONS.CONTENT_AND_COMMS_MANAGE),
 });
 
 router.post('/announcements', requirePermission(PERMISSIONS.CONTENT_AND_COMMS_MANAGE), async (req, res) => {
+  const audience = req.body.audience || 'ALL';
   const announcement = await prisma.announcement.create({
     data: {
       createdByUserId: req.user!.id,
       title: req.body.title,
       message: req.body.message,
-      audience: req.body.audience || 'ALL',
+      audience,
     },
   });
+
+  notifyAnnouncementAudience({
+    audience,
+    title: req.body.title,
+    message: req.body.message,
+    link: '/dashboard',
+  }).catch((err) => console.error('Super admin announcement notify failed:', err));
+
   return res.status(201).json({ announcement });
 });
 
@@ -363,6 +372,15 @@ router.patch('/staff/:id/suspend', requirePermission(PERMISSIONS.STAFF_MANAGE_AD
     ipAddress: req.ip,
   });
 
+  await notifyUserById(target.id, {
+    title: suspend ? 'Account Suspended' : 'Account Reinstated',
+    message: suspend
+      ? `Your staff account has been suspended. Reason: ${reason}`
+      : `Your staff account has been reinstated. Reason: ${reason}`,
+    category: 'ACCOUNT_STATUS',
+    link: '/dashboard',
+  });
+
   return res.json({ user: updated });
 });
 
@@ -464,6 +482,13 @@ router.patch('/users/:id/role', requirePermission(PERMISSIONS.STAFF_MANAGE_ADMIN
     ipAddress: req.ip,
   });
 
+  await notifyUserById(target.id, {
+    title: 'Account Role Updated',
+    message: `Your account role has been updated from ${target.role} to ${nextRole}. Reason: ${reason}`,
+    category: 'ACCOUNT_ROLE',
+    link: '/dashboard',
+  });
+
   return res.json({ user: updated });
 });
 
@@ -502,6 +527,15 @@ router.patch('/users/:id/suspend', requirePermission(PERMISSIONS.STAFF_MANAGE_AD
     entityId: target.id,
     reason,
     ipAddress: req.ip,
+  });
+
+  await notifyUserById(target.id, {
+    title: suspend ? 'Account Suspended' : 'Account Reinstated',
+    message: suspend
+      ? `Your account has been suspended. Reason: ${reason}`
+      : `Your account has been reinstated. Reason: ${reason}`,
+    category: 'ACCOUNT_STATUS',
+    link: '/dashboard',
   });
 
   return res.json({ user: updated });
