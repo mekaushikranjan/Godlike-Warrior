@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import {
   AlertTriangle,
   Calendar,
+  ExternalLink,
   Gamepad2,
   GitBranch,
   Image as ImageIcon,
@@ -737,7 +739,12 @@ export function TournamentsTab({
                     ) : (
                       <Trophy className="h-4 w-4 text-[#c6a15b]" />
                     )}
-                    <span className="font-display text-xl font-black uppercase">{t.name}</span>
+                    <Link
+                      href={`/super-admin/tournaments/${t.id}`}
+                      className="font-display text-xl font-black uppercase hover:text-[#c6a15b]"
+                    >
+                      {t.name}
+                    </Link>
                     <Badge tone="gold">{formatEnumLabel(t.level)}</Badge>
                     <Badge tone={statusTone(t.status)}>{formatEnumLabel(t.status)}</Badge>
                   </div>
@@ -749,6 +756,13 @@ export function TournamentsTab({
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
+                <Link
+                  href={`/super-admin/tournaments/${t.id}`}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#c6a15b]/50 bg-[#c6a15b]/10 px-3 text-xs font-bold text-[#c6a15b] transition hover:bg-[#c6a15b] hover:text-black"
+                >
+                  <span>Open Page</span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </Link>
                 <label className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-neutral-300 px-3 text-xs font-semibold text-neutral-700 transition hover:border-[#c6a15b] dark:border-neutral-700 dark:text-neutral-200 cursor-pointer">
                   <Upload className="h-3.5 w-3.5 text-[#c6a15b]" />
                   <span>{t.bannerUrl ? 'Replace Poster' : 'Upload Poster'}</span>

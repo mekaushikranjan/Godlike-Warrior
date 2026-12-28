@@ -644,4 +644,43 @@ router.get('/tournaments', requirePermission(PERMISSIONS.BRACKET_SEED_AND_RUN), 
   return res.json({ tournaments });
 });
 
+router.get('/tournaments/:id', requirePermission(PERMISSIONS.BRACKET_SEED_AND_RUN), async (req, res) => {
+  const tournament = await prisma.tournament.findUnique({
+    where: { id: req.params.id },
+    include: {
+      game: { select: { id: true, name: true, shortCode: true, logoUrl: true } },
+      season: { select: { id: true, name: true } },
+      entries: {
+        include: {
+          team: { select: { id: true, name: true, logoUrl: true } },
+          college: { select: { id: true, name: true, city: true } },
+        },
+        orderBy: [{ seed: 'asc' }, { createdAt: 'asc' }],
+      },
+      stages: {
+        orderBy: { order: 'asc' },
+      },
+      groups: {
+        orderBy: { order: 'asc' },
+        include: {
+          teams: {
+            orderBy: [{ rank: 'asc' }, { points: 'desc' }],
+            include: { team: { select: { id: true, name: true } } },
+          },
+        },
+      },
+      matches: {
+        include: {
+          teamA: { select: { id: true, name: true } },
+          teamB: { select: { id: true, name: true } },
+          winnerTeam: { select: { id: true, name: true } },
+        },
+        orderBy: [{ roundNumber: 'asc' }, { matchNumber: 'asc' }],
+      },
+    },
+  });
+  if (!tournament) return res.status(404).json({ error: 'Tournament not found' });
+  return res.json({ tournament });
+});
+
 export default router;
