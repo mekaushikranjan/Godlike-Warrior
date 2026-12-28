@@ -1403,6 +1403,85 @@ export function GamesSeasonsTab({
     }
   }
 
+  const [editingGameId, setEditingGameId] = useState<string | null>(null);
+  const [editGameForm, setEditGameForm] = useState<any>(null);
+  const [savingGameEdit, setSavingGameEdit] = useState(false);
+
+  function openEditGame(g: any) {
+    if (editingGameId === g.id) {
+      setEditingGameId(null);
+      setEditGameForm(null);
+      return;
+    }
+    const sc = (g.scoringConfig && typeof g.scoringConfig === 'object' ? g.scoringConfig : {}) as Record<string, any>;
+    setEditingGameId(g.id);
+    setEditGameForm({
+      name: g.name || '',
+      shortCode: g.shortCode || '',
+      teamSize: g.teamSize ?? 5,
+      substitutesCount: g.substitutesCount ?? 2,
+      defaultFormat: g.defaultFormat || 'SINGLE_ELIMINATION',
+      matchModes: Array.isArray(g.matchModes) && g.matchModes.length > 0 ? [...g.matchModes] : ['HEAD_TO_HEAD'],
+      supportsGroupStage: Boolean(g.supportsGroupStage ?? true),
+      supportsKnockout: Boolean(g.supportsKnockout ?? true),
+      rolesText: Array.isArray(g.inGameRoles) ? g.inGameRoles.join(', ') : '',
+      mapsAndModesText: Array.isArray(g.mapsAndModes) ? g.mapsAndModes.join(', ') : '',
+      statFieldsText: Array.isArray(g.statFields) ? g.statFields.join(', ') : '',
+      winPoints: sc.winPoints ?? 3,
+      drawPoints: sc.drawPoints ?? 1,
+      lossPoints: sc.lossPoints ?? 0,
+      killPoints: sc.killPoints ?? 0,
+      rulesMarkdown: g.rulesMarkdown || '',
+      rawScoringConfig: sc,
+    });
+  }
+
+  async function saveGameEdit(gameId: string) {
+    if (!editGameForm) return;
+    onNotify(null, null);
+    setSavingGameEdit(true);
+    try {
+      const splitList = (txt: string) =>
+        String(txt || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+
+      await apiFetch(`/games/${gameId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: editGameForm.name,
+          shortCode: String(editGameForm.shortCode || '').toUpperCase(),
+          teamSize: Number(editGameForm.teamSize),
+          substitutesCount: Number(editGameForm.substitutesCount),
+          defaultFormat: editGameForm.defaultFormat,
+          matchModes: editGameForm.matchModes,
+          supportsGroupStage: Boolean(editGameForm.supportsGroupStage),
+          supportsKnockout: Boolean(editGameForm.supportsKnockout),
+          inGameRoles: splitList(editGameForm.rolesText),
+          mapsAndModes: splitList(editGameForm.mapsAndModesText),
+          statFields: splitList(editGameForm.statFieldsText),
+          rulesMarkdown: editGameForm.rulesMarkdown,
+          scoringConfig: {
+            ...editGameForm.rawScoringConfig,
+            winPoints: Number(editGameForm.winPoints),
+            drawPoints: Number(editGameForm.drawPoints),
+            lossPoints: Number(editGameForm.lossPoints),
+            killPoints: Number(editGameForm.killPoints),
+          },
+        }),
+      });
+      onNotify(`Game "${editGameForm.name}" updated.`);
+      setEditingGameId(null);
+      setEditGameForm(null);
+      await onReload();
+    } catch (e: any) {
+      onNotify(null, e.message);
+    } finally {
+      setSavingGameEdit(false);
+    }
+  }
+
   async function createSeason(e: React.FormEvent) {
     e.preventDefault();
     onNotify(null, null);
@@ -1594,9 +1673,9 @@ export function GamesSeasonsTab({
 
           <div className="space-y-2 border-t border-neutral-200 pt-4 dark:border-neutral-800">
             {games.map((g) => (
+              <div key={g.id} className="space-y-2">
               <div
-                key={g.id}
-                className="flex items-center justify-between gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-xs dark:border-neutral-800"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-xs dark:border-neutral-800"
               >
                 <div className="flex items-center gap-2.5">
                   {g.logoUrl ? (
@@ -1648,8 +1727,214 @@ export function GamesSeasonsTab({
                       className="hidden"
                     />
                   </label>
+                  <button
+                    type="button"
+                    onClick={() => openEditGame(g)}
+                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                      editingGameId === g.id
+                        ? 'border-[#c6a15b] bg-[#c6a15b] text-black'
+                        : 'border-neutral-300 hover:border-[#c6a15b] dark:border-neutral-700'
+                    }`}
+                  >
+                    <Pencil className="h-3 w-3" />
+                    <span>Edit</span>
+                  </button>
                   <Badge tone="gold">{g.shortCode}</Badge>
                 </div>
+              </div>
+              {editingGameId === g.id && editGameForm && (
+                <div className="mt-2 space-y-3 rounded-lg border border-[#c6a15b]/40 bg-[#c6a15b]/5 p-4">
+                  <div className="grid gap-3 md:grid-cols-4">
+                    <div className="md:col-span-2">
+                      <label className={LABEL_CLASS}>Game Name</label>
+                      <Input
+                        value={editGameForm.name}
+                        onChange={(e) => setEditGameForm({ ...editGameForm, name: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label className={LABEL_CLASS}>Short Code</label>
+                      <Input
+                        value={editGameForm.shortCode}
+                        onChange={(e) =>
+                          setEditGameForm({ ...editGameForm, shortCode: e.target.value.toUpperCase() })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label className={LABEL_CLASS}>Default Format</label>
+                      <Select
+                        value={editGameForm.defaultFormat}
+                        onChange={(e) =>
+                          setEditGameForm({ ...editGameForm, defaultFormat: e.target.value })
+                        }
+                      >
+                        <option value="SINGLE_ELIMINATION">Single Elimination</option>
+                        <option value="DOUBLE_ELIMINATION">Double Elimination</option>
+                        <option value="GROUP_STAGE_FINALS">Group Stage + Finals</option>
+                        <option value="ROUND_ROBIN">Round Robin</option>
+                        <option value="LOBBY_POINTS">Multi-Team Lobby Points</option>
+                      </Select>
+                    </div>
+                    <div>
+                      <label className={LABEL_CLASS}>Team Size</label>
+                      <Input
+                        type="number"
+                        min={1}
+                        value={editGameForm.teamSize}
+                        onChange={(e) => setEditGameForm({ ...editGameForm, teamSize: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label className={LABEL_CLASS}>Substitutes</label>
+                      <Input
+                        type="number"
+                        min={0}
+                        value={editGameForm.substitutesCount}
+                        onChange={(e) =>
+                          setEditGameForm({ ...editGameForm, substitutesCount: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label className={LABEL_CLASS}>Win / Draw / Loss Pts</label>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <Input
+                          type="number"
+                          title="Win Points"
+                          value={editGameForm.winPoints}
+                          onChange={(e) =>
+                            setEditGameForm({ ...editGameForm, winPoints: e.target.value })
+                          }
+                        />
+                        <Input
+                          type="number"
+                          title="Draw Points"
+                          value={editGameForm.drawPoints}
+                          onChange={(e) =>
+                            setEditGameForm({ ...editGameForm, drawPoints: e.target.value })
+                          }
+                        />
+                        <Input
+                          type="number"
+                          title="Loss Points"
+                          value={editGameForm.lossPoints}
+                          onChange={(e) =>
+                            setEditGameForm({ ...editGameForm, lossPoints: e.target.value })
+                          }
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className={LABEL_CLASS}>Kill Points (BR)</label>
+                      <Input
+                        type="number"
+                        value={editGameForm.killPoints}
+                        onChange={(e) =>
+                          setEditGameForm({ ...editGameForm, killPoints: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className={LABEL_CLASS}>Competitive Match Modes (comma-separated)</label>
+                      <Input
+                        value={editGameForm.mapsAndModesText}
+                        onChange={(e) =>
+                          setEditGameForm({ ...editGameForm, mapsAndModesText: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className={LABEL_CLASS}>In-Game Roles (comma-separated)</label>
+                      <Input
+                        value={editGameForm.rolesText}
+                        onChange={(e) =>
+                          setEditGameForm({ ...editGameForm, rolesText: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className={LABEL_CLASS}>Tracked Stat Fields (comma-separated)</label>
+                      <Input
+                        value={editGameForm.statFieldsText}
+                        onChange={(e) =>
+                          setEditGameForm({ ...editGameForm, statFieldsText: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="flex flex-col justify-end gap-1.5 text-xs font-semibold md:col-span-2">
+                      <label className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={editGameForm.matchModes.includes('MULTI_TEAM')}
+                          onChange={(e) =>
+                            setEditGameForm({
+                              ...editGameForm,
+                              matchModes: e.target.checked
+                                ? ['HEAD_TO_HEAD', 'MULTI_TEAM']
+                                : ['HEAD_TO_HEAD'],
+                            })
+                          }
+                        />
+                        Supports Multi-Team Lobbies
+                      </label>
+                      <div className="flex gap-4">
+                        <label className="flex items-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            checked={editGameForm.supportsGroupStage}
+                            onChange={(e) =>
+                              setEditGameForm({ ...editGameForm, supportsGroupStage: e.target.checked })
+                            }
+                          />
+                          Group Stage
+                        </label>
+                        <label className="flex items-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            checked={editGameForm.supportsKnockout}
+                            onChange={(e) =>
+                              setEditGameForm({ ...editGameForm, supportsKnockout: e.target.checked })
+                            }
+                          />
+                          Knockout
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <label className={LABEL_CLASS}>Rules / Notes</label>
+                    <Textarea
+                      rows={2}
+                      value={editGameForm.rulesMarkdown}
+                      onChange={(e) =>
+                        setEditGameForm({ ...editGameForm, rulesMarkdown: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setEditingGameId(null);
+                        setEditGameForm(null);
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={savingGameEdit}
+                      onClick={() => saveGameEdit(g.id)}
+                    >
+                      {savingGameEdit ? 'Saving...' : 'Save Game'}
+                    </Button>
+                  </div>
+                </div>
+              )}
               </div>
             ))}
           </div>
