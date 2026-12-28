@@ -1045,124 +1045,33 @@ export function TournamentsTab({
               <TournamentStagesPanel tournamentId={t.id} onNotify={onNotify} />
             )}
 
-            {/* Entries */}
-            {t.entries?.length > 0 && (
-              <div className="space-y-2 border-t border-neutral-200 pt-3 dark:border-neutral-800">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-                  Team Entries ({t.entries.length})
-                </div>
-                <div className="grid gap-2 md:grid-cols-2">
-                  {t.entries.map((entry: any) => (
-                    <div
-                      key={entry.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-xs dark:border-neutral-800"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate font-bold">{entry.team?.name}</div>
-                        <div className="truncate text-neutral-500">
-                          {entry.college?.name} • {formatEnumLabel(entry.status)}
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 gap-1.5">
-                        <Button size="sm" onClick={() => decideEntry(entry.id, 'APPROVED')}>
-                          Approve
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          onClick={() => decideEntry(entry.id, 'REJECTED')}
-                        >
-                          Reject
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+            {/* Compact Footer Summary */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200 pt-3 text-xs text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
+              <div className="flex flex-wrap items-center gap-4">
+                <span>
+                  <strong className="text-neutral-900 dark:text-white">{t.entries?.length ?? 0}</strong>{' '}
+                  / {t.maxSlots} Entries
+                </span>
+                <span>
+                  <strong className="text-neutral-900 dark:text-white">{t.matches?.length ?? 0}</strong>{' '}
+                  Matches
+                </span>
+                {t.prizes?.pool && (
+                  <span className="font-semibold text-[#c6a15b]">Prizepool: {t.prizes.pool}</span>
+                )}
+                {t.prizes?.champions && (
+                  <span className="font-semibold text-emerald-500">
+                    Champions: {t.prizes.champions}
+                  </span>
+                )}
               </div>
-            )}
-
-            {/* Matches & Scoring */}
-            {t.matches?.length > 0 && (
-              <div className="space-y-2 border-t border-neutral-200 pt-3 dark:border-neutral-800">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-                  Matches &amp; Scoring ({t.matches.length})
-                </div>
-                <div className="space-y-2">
-                  {t.matches.map((m: any) => {
-                    const state = scoreInputs[m.id] || {
-                      a: String(m.teamAScore ?? 0),
-                      b: String(m.teamBScore ?? 0),
-                      winnerId: m.winnerTeamId || '',
-                      lock: true,
-                    };
-                    return (
-                      <div
-                        key={m.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-neutral-200 px-3 py-2.5 text-xs dark:border-neutral-800"
-                      >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge tone="neutral">{m.bracketSlot || `M${m.matchNumber}`}</Badge>
-                          <span className="font-bold">
-                            {m.teamA?.name || 'TBD'} vs {m.teamB?.name || 'BYE'}
-                          </span>
-                          <Badge tone={statusTone(m.status)}>{formatEnumLabel(m.status)}</Badge>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Input
-                            type="number"
-                            className="w-16 text-center"
-                            value={state.a}
-                            onChange={(e) =>
-                              setScoreInputs({
-                                ...scoreInputs,
-                                [m.id]: { ...state, a: e.target.value },
-                              })
-                            }
-                          />
-                          <span>:</span>
-                          <Input
-                            type="number"
-                            className="w-16 text-center"
-                            value={state.b}
-                            onChange={(e) =>
-                              setScoreInputs({
-                                ...scoreInputs,
-                                [m.id]: { ...state, b: e.target.value },
-                              })
-                            }
-                          />
-                          <Select
-                            className="w-40"
-                            value={state.winnerId}
-                            onChange={(e) =>
-                              setScoreInputs({
-                                ...scoreInputs,
-                                [m.id]: { ...state, winnerId: e.target.value },
-                              })
-                            }
-                          >
-                            <option value="">Select winner...</option>
-                            {m.teamA && <option value={m.teamA.id}>{m.teamA.name}</option>}
-                            {m.teamB && <option value={m.teamB.id}>{m.teamB.name}</option>}
-                          </Select>
-                          <Button size="sm" onClick={() => submitScore(m)}>
-                            {m.status === 'LOCKED' ? (
-                              <>
-                                <Lock className="h-3 w-3" />
-                                Propose Edit
-                              </>
-                            ) : (
-                              'Save & Lock'
-                            )}
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+              <Link
+                href={`/super-admin/tournaments/${t.id}`}
+                className="font-bold text-[#c6a15b] hover:underline"
+              >
+                Manage Entries, Matches &amp; Brackets →
+              </Link>
+            </div>
           </Card>
           ))
         )}
