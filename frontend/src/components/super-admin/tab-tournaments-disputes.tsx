@@ -1795,7 +1795,7 @@ export function GamesSeasonsTab({
           />
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {games
             .filter((g) => {
               const q = gameSearch.trim().toLowerCase();
@@ -1804,50 +1804,38 @@ export function GamesSeasonsTab({
             })
             .map((g) => {
               const isEditing = editingGameId === g.id && editGameForm;
+              const roles: string[] = Array.isArray(g.inGameRoles) ? g.inGameRoles : [];
+              const formats: string[] = Array.isArray(g.formats) ? g.formats : [];
               return (
                 <Card
                   key={g.id}
-                  className={`flex flex-col overflow-hidden p-0 ${
-                    isEditing ? 'md:col-span-2 xl:col-span-3 border-[#c6a15b]' : ''
+                  className={`flex h-full flex-col justify-between gap-5 p-6 transition hover:border-[#c6a15b] ${
+                    isEditing ? 'sm:col-span-2 lg:col-span-3 border-[#c6a15b]' : ''
                   }`}
                 >
-                  {g.bannerUrl && !isEditing && (
-                    <div className="relative h-24 w-full overflow-hidden bg-black">
-                      <img
-                        src={g.bannerUrl}
-                        alt={g.name}
-                        className="h-full w-full object-cover object-center opacity-80"
-                        loading="lazy"
-                        decoding="async"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                    </div>
-                  )}
-
-                  <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+                  <div className="space-y-4">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex min-w-0 items-center gap-4">
                         {g.logoUrl ? (
                           <img
                             src={g.logoUrl}
                             alt={g.name}
-                            className="h-12 w-12 shrink-0 rounded-xl border border-neutral-200 bg-neutral-950 p-1 object-contain dark:border-neutral-800"
+                            className="h-16 w-16 shrink-0 rounded-xl border border-neutral-200 bg-neutral-950 p-1.5 object-contain dark:border-neutral-800"
                             loading="lazy"
                             decoding="async"
                           />
                         ) : (
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-black font-display text-sm font-black text-[#f3d383]">
+                          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-black font-display text-xl font-black text-[#f3d383]">
                             {(g.name || 'GM').slice(0, 2).toUpperCase()}
                           </div>
                         )}
                         <div className="min-w-0">
-                          <h3 className="truncate font-display text-lg font-black uppercase">
+                          <h3 className="truncate font-display text-2xl font-black uppercase">
                             {g.name}
                           </h3>
                           <p className="text-xs text-neutral-500 dark:text-neutral-400">
                             {g.teamSize}v{g.teamSize}
-                            {g.substitutesCount > 0 ? ` + ${g.substitutesCount} subs` : ''} •{' '}
-                            {formatEnumLabel(g.defaultFormat)}
+                            {g.substitutesCount > 0 ? ` (+${g.substitutesCount} sub)` : ''}
                           </p>
                         </div>
                       </div>
@@ -1861,14 +1849,24 @@ export function GamesSeasonsTab({
                       </Link>
                     </div>
 
-                    <div className="flex flex-wrap gap-1.5 text-[10px]">
-                      {Array.isArray(g.matchModes) && g.matchModes.includes('MULTI_TEAM') && (
-                        <Badge tone="gold">Multi-Team Lobby</Badge>
-                      )}
-                      {g.supportsGroupStage && <Badge tone="neutral">Groups</Badge>}
-                      {g.supportsKnockout && <Badge tone="neutral">Knockout</Badge>}
-                    </div>
+                    {formats.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {formats.map((f) => (
+                          <Badge key={f} tone="neutral">
+                            {formatEnumLabel(f)}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
 
+                    {roles.length > 0 && (
+                      <p className="text-xs text-neutral-600 dark:text-neutral-300">
+                        <span className="font-semibold">Roles:</span> {roles.join(', ')}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-3">
                     <div className="flex flex-wrap items-center gap-1.5 border-t border-neutral-200 pt-3 dark:border-neutral-800">
                       <label className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1 text-[11px] font-semibold hover:border-[#c6a15b] dark:border-neutral-700 cursor-pointer">
                         <Upload className="h-3 w-3 text-[#c6a15b]" />
