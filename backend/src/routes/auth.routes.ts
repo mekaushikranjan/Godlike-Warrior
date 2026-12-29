@@ -17,6 +17,7 @@ import { dispatchNotification } from '../services/notifications.service';
 import { authenticate } from '../middleware/auth';
 import { recordAuditLog } from '../lib/audit';
 import { verifyFirebaseIdToken } from '../services/firebase.service';
+import { getSocketServer } from '../lib/realtime';
 
 const router = Router();
 
@@ -669,6 +670,7 @@ router.post('/firebase', async (req, res) => {
 // Provides Neon Realtime endpoint info (secret remains strictly server-side or scoped)
 router.get('/realtime-config', authenticate, (_req, res) => {
   return res.json({
+    socketEnabled: Boolean(getSocketServer()) && process.env.VERCEL !== '1',
     neonRealtimeUrl: process.env.NEON_REALTIME_URL || null,
     configured: Boolean(process.env.NEON_REALTIME_URL && process.env.NEON_REALTIME_SECRET),
   });

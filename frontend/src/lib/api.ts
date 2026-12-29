@@ -21,8 +21,19 @@ export interface RuntimeConfig {
 
 export async function getRuntimeConfig(): Promise<RuntimeConfig> {
   if (typeof window === 'undefined') {
+    const rawWs = (process.env.BACKEND_WS_URL ?? '').trim();
+    let wsUrl = rawWs;
+    if (rawWs) {
+      try {
+        if (new URL(rawWs).hostname.toLowerCase().endsWith('.vercel.app')) {
+          wsUrl = '';
+        }
+      } catch {
+        wsUrl = '';
+      }
+    }
     return {
-      wsUrl: process.env.BACKEND_WS_URL ?? '',
+      wsUrl,
       turnstileSiteKey: process.env.TURNSTILE_SITE_KEY ?? '',
       neonAuthBaseUrl: process.env.NEON_AUTH_BASE_URL ?? '',
       r2PublicUrl: process.env.R2_PUBLIC_URL ?? '',

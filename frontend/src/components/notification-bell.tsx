@@ -46,6 +46,12 @@ export function NotificationBell({ variant = 'sidebar' }: { variant?: 'sidebar' 
 
   useEffect(() => {
     loadNotifications();
+    const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        loadNotifications();
+      }
+    }, 30000);
+    return () => window.clearInterval(timer);
   }, [loadNotifications]);
 
   useNotificationsRealtime((notif: NotificationItem) => {

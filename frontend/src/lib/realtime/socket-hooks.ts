@@ -43,7 +43,17 @@ export function useTournamentRealtime(tournamentId: string | undefined, onUpdate
     let cleanup: (() => void) | undefined;
 
     getSharedSocket().then((socket) => {
-      if (!active || !socket) return;
+      if (!active) return;
+      if (!socket) {
+        // Fallback: light HTTP polling when WebSocket transport is unavailable (e.g. serverless backend)
+        const timer = window.setInterval(() => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+            cbRef.current({ type: 'poll' });
+          }
+        }, 30000);
+        cleanup = () => window.clearInterval(timer);
+        return;
+      }
       const join = () => socket.emit('join:tournament', tournamentId);
       if (socket.connected) join();
       socket.on('connect', join);

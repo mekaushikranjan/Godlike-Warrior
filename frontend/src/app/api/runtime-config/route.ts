@@ -2,9 +2,22 @@ import { NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
+function resolveWsUrl(): string {
+  const raw = (process.env.BACKEND_WS_URL ?? '').trim();
+  if (!raw) return '';
+  try {
+    const host = new URL(raw).hostname.toLowerCase();
+    // Vercel serverless deployments do not support persistent Socket.IO WebSocket servers.
+    if (host.endsWith('.vercel.app')) return '';
+  } catch {
+    return '';
+  }
+  return raw;
+}
+
 export async function GET() {
   return NextResponse.json({
-    wsUrl: process.env.BACKEND_WS_URL ?? '',
+    wsUrl: resolveWsUrl(),
     turnstileSiteKey: process.env.TURNSTILE_SITE_KEY ?? '',
     neonAuthBaseUrl: process.env.NEON_AUTH_BASE_URL ?? '',
     r2PublicUrl: process.env.R2_PUBLIC_URL ?? '',
