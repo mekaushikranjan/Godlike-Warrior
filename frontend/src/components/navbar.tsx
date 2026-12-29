@@ -16,7 +16,6 @@ import {
   PanelLeftClose,
   X,
   LayoutDashboard,
-  LayoutGrid,
   GraduationCap,
   Building2,
   Users,
@@ -59,7 +58,7 @@ const CAMPUS_ADMIN_NAV_ITEM: NavItem = {
 };
 
 const SUPER_ADMIN_NAV_ITEMS: NavItem[] = [
-  { href: '/super-admin', label: 'Overview', fullLabel: 'Overview', icon: LayoutGrid },
+  { href: '/super-admin', label: 'Home', fullLabel: 'Home', icon: Home },
   { href: '/super-admin/colleges', label: 'Colleges', fullLabel: 'Colleges & Docs', icon: GraduationCap },
   { href: '/super-admin/players', label: 'Players', fullLabel: 'Players & Teams', icon: Users },
   { href: '/super-admin/tournaments', label: 'Events', fullLabel: 'Tournaments', icon: Trophy },
