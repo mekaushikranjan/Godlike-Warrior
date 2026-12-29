@@ -1406,6 +1406,7 @@ export function GamesSeasonsTab({
   const [editingGameId, setEditingGameId] = useState<string | null>(null);
   const [editGameForm, setEditGameForm] = useState<any>(null);
   const [savingGameEdit, setSavingGameEdit] = useState(false);
+  const [gameSearch, setGameSearch] = useState('');
 
   function openEditGame(g: any) {
     if (editingGameId === g.id) {
@@ -1670,273 +1671,6 @@ export function GamesSeasonsTab({
               Add Game
             </Button>
           </form>
-
-          <div className="space-y-2 border-t border-neutral-200 pt-4 dark:border-neutral-800">
-            {games.map((g) => (
-              <div key={g.id} className="space-y-2">
-              <div
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-xs dark:border-neutral-800"
-              >
-                <div className="flex items-center gap-2.5">
-                  {g.logoUrl ? (
-                    <img
-                      src={g.logoUrl}
-                      alt={g.name}
-                      className="h-8 w-8 rounded-lg border border-neutral-200 object-cover dark:border-neutral-800" loading="lazy" decoding="async"
-                    />
-                  ) : (
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-neutral-100 text-[10px] font-bold text-neutral-500 dark:bg-neutral-900">
-                      {g.shortCode}
-                    </div>
-                  )}
-                  <div>
-                    <span className="font-bold">{g.name}</span>{' '}
-                    <span className="text-neutral-500">
-                      ({g.teamSize}v{g.teamSize} +{g.substitutesCount} subs)
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <label className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2 py-1 text-[11px] font-semibold hover:border-[#c6a15b] dark:border-neutral-700 cursor-pointer">
-                    <Upload className="h-3 w-3 text-[#c6a15b]" />
-                    <span>{g.logoUrl ? 'Change Logo' : 'Logo'}</span>
-                    <input
-                      type="file"
-                      accept=".jpg,.jpeg,.png,.webp"
-                      onChange={(e) => updateGameLogo(g.id, e.target.files?.[0])}
-                      className="hidden"
-                    />
-                  </label>
-                  <label className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2 py-1 text-[11px] font-semibold hover:border-[#c6a15b] dark:border-neutral-700 cursor-pointer">
-                    <Upload className="h-3 w-3 text-[#c6a15b]" />
-                    <span>{g.bannerUrl ? 'Change Banner' : 'Banner'}</span>
-                    <input
-                      type="file"
-                      accept=".jpg,.jpeg,.png,.webp"
-                      onChange={(e) => updateGameBanner(g.id, e.target.files?.[0])}
-                      className="hidden"
-                    />
-                  </label>
-                  <label className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2 py-1 text-[11px] font-semibold hover:border-[#c6a15b] dark:border-neutral-700 cursor-pointer">
-                    <Upload className="h-3 w-3 text-[#c6a15b]" />
-                    <span>{g.scoringConfig?.spotlightImageUrl ? 'Change Circuit Img' : 'Circuit Img'}</span>
-                    <input
-                      type="file"
-                      accept=".jpg,.jpeg,.png,.webp"
-                      onChange={(e) => updateGameSpotlightImage(g, e.target.files?.[0])}
-                      className="hidden"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => openEditGame(g)}
-                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
-                      editingGameId === g.id
-                        ? 'border-[#c6a15b] bg-[#c6a15b] text-black'
-                        : 'border-neutral-300 hover:border-[#c6a15b] dark:border-neutral-700'
-                    }`}
-                  >
-                    <Pencil className="h-3 w-3" />
-                    <span>Edit</span>
-                  </button>
-                </div>
-              </div>
-              {editingGameId === g.id && editGameForm && (
-                <div className="mt-2 space-y-3 rounded-lg border border-[#c6a15b]/40 bg-[#c6a15b]/5 p-4">
-                  <div className="grid gap-3 md:grid-cols-4">
-                    <div className="md:col-span-2">
-                      <label className={LABEL_CLASS}>Game Name</label>
-                      <Input
-                        value={editGameForm.name}
-                        onChange={(e) => setEditGameForm({ ...editGameForm, name: e.target.value })}
-                      />
-                    </div>
-                    <div>
-                      <label className={LABEL_CLASS}>Short Code</label>
-                      <Input
-                        value={editGameForm.shortCode}
-                        onChange={(e) =>
-                          setEditGameForm({ ...editGameForm, shortCode: e.target.value.toUpperCase() })
-                        }
-                      />
-                    </div>
-                    <div>
-                      <label className={LABEL_CLASS}>Default Format</label>
-                      <Select
-                        value={editGameForm.defaultFormat}
-                        onChange={(e) =>
-                          setEditGameForm({ ...editGameForm, defaultFormat: e.target.value })
-                        }
-                      >
-                        <option value="SINGLE_ELIMINATION">Single Elimination</option>
-                        <option value="DOUBLE_ELIMINATION">Double Elimination</option>
-                        <option value="GROUP_STAGE_FINALS">Group Stage + Finals</option>
-                        <option value="ROUND_ROBIN">Round Robin</option>
-                        <option value="LOBBY_POINTS">Multi-Team Lobby Points</option>
-                      </Select>
-                    </div>
-                    <div>
-                      <label className={LABEL_CLASS}>Team Size</label>
-                      <Input
-                        type="number"
-                        min={1}
-                        value={editGameForm.teamSize}
-                        onChange={(e) => setEditGameForm({ ...editGameForm, teamSize: e.target.value })}
-                      />
-                    </div>
-                    <div>
-                      <label className={LABEL_CLASS}>Substitutes</label>
-                      <Input
-                        type="number"
-                        min={0}
-                        value={editGameForm.substitutesCount}
-                        onChange={(e) =>
-                          setEditGameForm({ ...editGameForm, substitutesCount: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div>
-                      <label className={LABEL_CLASS}>Win / Draw / Loss Pts</label>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        <Input
-                          type="number"
-                          title="Win Points"
-                          value={editGameForm.winPoints}
-                          onChange={(e) =>
-                            setEditGameForm({ ...editGameForm, winPoints: e.target.value })
-                          }
-                        />
-                        <Input
-                          type="number"
-                          title="Draw Points"
-                          value={editGameForm.drawPoints}
-                          onChange={(e) =>
-                            setEditGameForm({ ...editGameForm, drawPoints: e.target.value })
-                          }
-                        />
-                        <Input
-                          type="number"
-                          title="Loss Points"
-                          value={editGameForm.lossPoints}
-                          onChange={(e) =>
-                            setEditGameForm({ ...editGameForm, lossPoints: e.target.value })
-                          }
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className={LABEL_CLASS}>Kill Points (BR)</label>
-                      <Input
-                        type="number"
-                        value={editGameForm.killPoints}
-                        onChange={(e) =>
-                          setEditGameForm({ ...editGameForm, killPoints: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="md:col-span-2">
-                      <label className={LABEL_CLASS}>Competitive Match Modes (comma-separated)</label>
-                      <Input
-                        value={editGameForm.mapsAndModesText}
-                        onChange={(e) =>
-                          setEditGameForm({ ...editGameForm, mapsAndModesText: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="md:col-span-2">
-                      <label className={LABEL_CLASS}>In-Game Roles (comma-separated)</label>
-                      <Input
-                        value={editGameForm.rolesText}
-                        onChange={(e) =>
-                          setEditGameForm({ ...editGameForm, rolesText: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="md:col-span-2">
-                      <label className={LABEL_CLASS}>Tracked Stat Fields (comma-separated)</label>
-                      <Input
-                        value={editGameForm.statFieldsText}
-                        onChange={(e) =>
-                          setEditGameForm({ ...editGameForm, statFieldsText: e.target.value })
-                        }
-                      />
-                    </div>
-                    <div className="flex flex-col justify-end gap-1.5 text-xs font-semibold md:col-span-2">
-                      <label className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={editGameForm.matchModes.includes('MULTI_TEAM')}
-                          onChange={(e) =>
-                            setEditGameForm({
-                              ...editGameForm,
-                              matchModes: e.target.checked
-                                ? ['HEAD_TO_HEAD', 'MULTI_TEAM']
-                                : ['HEAD_TO_HEAD'],
-                            })
-                          }
-                        />
-                        Supports Multi-Team Lobbies
-                      </label>
-                      <div className="flex gap-4">
-                        <label className="flex items-center gap-1.5">
-                          <input
-                            type="checkbox"
-                            checked={editGameForm.supportsGroupStage}
-                            onChange={(e) =>
-                              setEditGameForm({ ...editGameForm, supportsGroupStage: e.target.checked })
-                            }
-                          />
-                          Group Stage
-                        </label>
-                        <label className="flex items-center gap-1.5">
-                          <input
-                            type="checkbox"
-                            checked={editGameForm.supportsKnockout}
-                            onChange={(e) =>
-                              setEditGameForm({ ...editGameForm, supportsKnockout: e.target.checked })
-                            }
-                          />
-                          Knockout
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-                  <div>
-                    <label className={LABEL_CLASS}>Rules / Notes</label>
-                    <Textarea
-                      rows={2}
-                      value={editGameForm.rulesMarkdown}
-                      onChange={(e) =>
-                        setEditGameForm({ ...editGameForm, rulesMarkdown: e.target.value })
-                      }
-                    />
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setEditingGameId(null);
-                        setEditGameForm(null);
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={savingGameEdit}
-                      onClick={() => saveGameEdit(g.id)}
-                    >
-                      {savingGameEdit ? 'Saving...' : 'Save Game'}
-                    </Button>
-                  </div>
-                </div>
-              )}
-              </div>
-            ))}
-          </div>
         </Card>
 
         <Card className="space-y-4 p-6">
@@ -2008,38 +1742,376 @@ export function GamesSeasonsTab({
             </Button>
           </form>
 
-          <div className="space-y-2 border-t border-neutral-200 pt-4 dark:border-neutral-800">
-            {seasons.map((s) => (
-              <div
-                key={s.id}
-                className="space-y-2 rounded-lg border border-neutral-200 p-3 text-xs dark:border-neutral-800"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <div className="font-bold">{s.name}</div>
-                    <div className="text-neutral-500">
-                      {s.tournaments?.length ?? 0} tournaments • {formatEnumLabel(s.status)}
+          {seasons.length > 0 && (
+            <div className="space-y-2 border-t border-neutral-200 pt-4 dark:border-neutral-800">
+              {seasons.map((s) => (
+                <div
+                  key={s.id}
+                  className="space-y-2 rounded-lg border border-neutral-200 p-3 text-xs dark:border-neutral-800"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-bold">{s.name}</div>
+                      <div className="text-neutral-500">
+                        {s.tournaments?.length ?? 0} tournaments • {formatEnumLabel(s.status)}
+                      </div>
                     </div>
+                    <Button size="sm" variant="outline" onClick={() => checkClashes(s.id)}>
+                      Check Clashes
+                    </Button>
                   </div>
-                  <Button size="sm" variant="outline" onClick={() => checkClashes(s.id)}>
-                    Check Clashes
-                  </Button>
+                  {clashes[s.id] && (
+                    <div className="rounded bg-neutral-100 p-2 dark:bg-neutral-900">
+                      {clashes[s.id].length === 0
+                        ? 'Zero schedule clashes detected.'
+                        : clashes[s.id].map((w: any, i: number) => (
+                            <div key={i} className="text-amber-600 dark:text-[#f3d383]">
+                              • {w.message || JSON.stringify(w)}
+                            </div>
+                          ))}
+                    </div>
+                  )}
                 </div>
-                {clashes[s.id] && (
-                  <div className="rounded bg-neutral-100 p-2 dark:bg-neutral-900">
-                    {clashes[s.id].length === 0
-                      ? 'Zero schedule clashes detected.'
-                      : clashes[s.id].map((w: any, i: number) => (
-                          <div key={i} className="text-amber-600 dark:text-[#f3d383]">
-                            • {w.message || JSON.stringify(w)}
-                          </div>
-                        ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </Card>
+      </div>
+
+      {/* Full-Width Card Grid of Game Titles */}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Gamepad2 className="h-5 w-5 text-[#c6a15b]" />
+            <h2 className="font-display text-2xl font-black uppercase">
+              Game Titles ({games.length})
+            </h2>
+          </div>
+          <Input
+            className="w-full sm:w-72"
+            placeholder="Search games..."
+            value={gameSearch}
+            onChange={(e) => setGameSearch(e.target.value)}
+          />
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {games
+            .filter((g) => {
+              const q = gameSearch.trim().toLowerCase();
+              if (!q) return true;
+              return `${g.name} ${g.slug}`.toLowerCase().includes(q);
+            })
+            .map((g) => {
+              const isEditing = editingGameId === g.id && editGameForm;
+              return (
+                <Card
+                  key={g.id}
+                  className={`flex flex-col overflow-hidden p-0 ${
+                    isEditing ? 'md:col-span-2 xl:col-span-3 border-[#c6a15b]' : ''
+                  }`}
+                >
+                  {g.bannerUrl && !isEditing && (
+                    <div className="relative h-24 w-full overflow-hidden bg-black">
+                      <img
+                        src={g.bannerUrl}
+                        alt={g.name}
+                        className="h-full w-full object-cover object-center opacity-80"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                    </div>
+                  )}
+
+                  <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        {g.logoUrl ? (
+                          <img
+                            src={g.logoUrl}
+                            alt={g.name}
+                            className="h-12 w-12 shrink-0 rounded-xl border border-neutral-200 bg-neutral-950 p-1 object-contain dark:border-neutral-800"
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        ) : (
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-black font-display text-sm font-black text-[#f3d383]">
+                            {(g.name || 'GM').slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <h3 className="truncate font-display text-lg font-black uppercase">
+                            {g.name}
+                          </h3>
+                          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                            {g.teamSize}v{g.teamSize}
+                            {g.substitutesCount > 0 ? ` + ${g.substitutesCount} subs` : ''} •{' '}
+                            {formatEnumLabel(g.defaultFormat)}
+                          </p>
+                        </div>
+                      </div>
+                      <Link
+                        href={`/games/${g.slug}`}
+                        target="_blank"
+                        className="shrink-0 text-neutral-400 hover:text-[#c6a15b]"
+                        title="View public game page"
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                      </Link>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5 text-[10px]">
+                      {Array.isArray(g.matchModes) && g.matchModes.includes('MULTI_TEAM') && (
+                        <Badge tone="gold">Multi-Team Lobby</Badge>
+                      )}
+                      {g.supportsGroupStage && <Badge tone="neutral">Groups</Badge>}
+                      {g.supportsKnockout && <Badge tone="neutral">Knockout</Badge>}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+                      <label className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1 text-[11px] font-semibold hover:border-[#c6a15b] dark:border-neutral-700 cursor-pointer">
+                        <Upload className="h-3 w-3 text-[#c6a15b]" />
+                        <span>{g.logoUrl ? 'Logo' : '+ Logo'}</span>
+                        <input
+                          type="file"
+                          accept=".jpg,.jpeg,.png,.webp"
+                          onChange={(e) => updateGameLogo(g.id, e.target.files?.[0])}
+                          className="hidden"
+                        />
+                      </label>
+                      <label className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1 text-[11px] font-semibold hover:border-[#c6a15b] dark:border-neutral-700 cursor-pointer">
+                        <Upload className="h-3 w-3 text-[#c6a15b]" />
+                        <span>{g.bannerUrl ? 'Banner' : '+ Banner'}</span>
+                        <input
+                          type="file"
+                          accept=".jpg,.jpeg,.png,.webp"
+                          onChange={(e) => updateGameBanner(g.id, e.target.files?.[0])}
+                          className="hidden"
+                        />
+                      </label>
+                      <label className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1 text-[11px] font-semibold hover:border-[#c6a15b] dark:border-neutral-700 cursor-pointer">
+                        <Upload className="h-3 w-3 text-[#c6a15b]" />
+                        <span>{g.scoringConfig?.spotlightImageUrl ? 'Circuit Img' : '+ Circuit Img'}</span>
+                        <input
+                          type="file"
+                          accept=".jpg,.jpeg,.png,.webp"
+                          onChange={(e) => updateGameSpotlightImage(g, e.target.files?.[0])}
+                          className="hidden"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => openEditGame(g)}
+                        className={`ml-auto inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                          isEditing
+                            ? 'border-[#c6a15b] bg-[#c6a15b] text-black'
+                            : 'border-neutral-300 hover:border-[#c6a15b] dark:border-neutral-700'
+                        }`}
+                      >
+                        <Pencil className="h-3 w-3" />
+                        <span>{isEditing ? 'Close' : 'Edit'}</span>
+                      </button>
+                    </div>
+
+                    {isEditing && (
+                      <div className="space-y-3 rounded-lg border border-[#c6a15b]/40 bg-[#c6a15b]/5 p-4">
+                        <div className="grid gap-3 md:grid-cols-4">
+                          <div className="md:col-span-2">
+                            <label className={LABEL_CLASS}>Game Name</label>
+                            <Input
+                              value={editGameForm.name}
+                              onChange={(e) => setEditGameForm({ ...editGameForm, name: e.target.value })}
+                            />
+                          </div>
+                          <div>
+                            <label className={LABEL_CLASS}>Short Code</label>
+                            <Input
+                              value={editGameForm.shortCode}
+                              onChange={(e) =>
+                                setEditGameForm({ ...editGameForm, shortCode: e.target.value.toUpperCase() })
+                              }
+                            />
+                          </div>
+                          <div>
+                            <label className={LABEL_CLASS}>Default Format</label>
+                            <Select
+                              value={editGameForm.defaultFormat}
+                              onChange={(e) =>
+                                setEditGameForm({ ...editGameForm, defaultFormat: e.target.value })
+                              }
+                            >
+                              <option value="SINGLE_ELIMINATION">Single Elimination</option>
+                              <option value="DOUBLE_ELIMINATION">Double Elimination</option>
+                              <option value="GROUP_STAGE_FINALS">Group Stage + Finals</option>
+                              <option value="ROUND_ROBIN">Round Robin</option>
+                              <option value="LOBBY_POINTS">Multi-Team Lobby Points</option>
+                            </Select>
+                          </div>
+                          <div>
+                            <label className={LABEL_CLASS}>Team Size</label>
+                            <Input
+                              type="number"
+                              min={1}
+                              value={editGameForm.teamSize}
+                              onChange={(e) => setEditGameForm({ ...editGameForm, teamSize: e.target.value })}
+                            />
+                          </div>
+                          <div>
+                            <label className={LABEL_CLASS}>Substitutes</label>
+                            <Input
+                              type="number"
+                              min={0}
+                              value={editGameForm.substitutesCount}
+                              onChange={(e) =>
+                                setEditGameForm({ ...editGameForm, substitutesCount: e.target.value })
+                              }
+                            />
+                          </div>
+                          <div>
+                            <label className={LABEL_CLASS}>Win / Draw / Loss Pts</label>
+                            <div className="grid grid-cols-3 gap-1.5">
+                              <Input
+                                type="number"
+                                title="Win Points"
+                                value={editGameForm.winPoints}
+                                onChange={(e) =>
+                                  setEditGameForm({ ...editGameForm, winPoints: e.target.value })
+                                }
+                              />
+                              <Input
+                                type="number"
+                                title="Draw Points"
+                                value={editGameForm.drawPoints}
+                                onChange={(e) =>
+                                  setEditGameForm({ ...editGameForm, drawPoints: e.target.value })
+                                }
+                              />
+                              <Input
+                                type="number"
+                                title="Loss Points"
+                                value={editGameForm.lossPoints}
+                                onChange={(e) =>
+                                  setEditGameForm({ ...editGameForm, lossPoints: e.target.value })
+                                }
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <label className={LABEL_CLASS}>Kill Points (BR)</label>
+                            <Input
+                              type="number"
+                              value={editGameForm.killPoints}
+                              onChange={(e) =>
+                                setEditGameForm({ ...editGameForm, killPoints: e.target.value })
+                              }
+                            />
+                          </div>
+                          <div className="md:col-span-2">
+                            <label className={LABEL_CLASS}>Competitive Match Modes (comma-separated)</label>
+                            <Input
+                              value={editGameForm.mapsAndModesText}
+                              onChange={(e) =>
+                                setEditGameForm({ ...editGameForm, mapsAndModesText: e.target.value })
+                              }
+                            />
+                          </div>
+                          <div className="md:col-span-2">
+                            <label className={LABEL_CLASS}>In-Game Roles (comma-separated)</label>
+                            <Input
+                              value={editGameForm.rolesText}
+                              onChange={(e) =>
+                                setEditGameForm({ ...editGameForm, rolesText: e.target.value })
+                              }
+                            />
+                          </div>
+                          <div className="md:col-span-2">
+                            <label className={LABEL_CLASS}>Tracked Stat Fields (comma-separated)</label>
+                            <Input
+                              value={editGameForm.statFieldsText}
+                              onChange={(e) =>
+                                setEditGameForm({ ...editGameForm, statFieldsText: e.target.value })
+                              }
+                            />
+                          </div>
+                          <div className="flex flex-col justify-end gap-1.5 text-xs font-semibold md:col-span-2">
+                            <label className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={editGameForm.matchModes.includes('MULTI_TEAM')}
+                                onChange={(e) =>
+                                  setEditGameForm({
+                                    ...editGameForm,
+                                    matchModes: e.target.checked
+                                      ? ['HEAD_TO_HEAD', 'MULTI_TEAM']
+                                      : ['HEAD_TO_HEAD'],
+                                  })
+                                }
+                              />
+                              Supports Multi-Team Lobbies
+                            </label>
+                            <div className="flex gap-4">
+                              <label className="flex items-center gap-1.5">
+                                <input
+                                  type="checkbox"
+                                  checked={editGameForm.supportsGroupStage}
+                                  onChange={(e) =>
+                                    setEditGameForm({ ...editGameForm, supportsGroupStage: e.target.checked })
+                                  }
+                                />
+                                Group Stage
+                              </label>
+                              <label className="flex items-center gap-1.5">
+                                <input
+                                  type="checkbox"
+                                  checked={editGameForm.supportsKnockout}
+                                  onChange={(e) =>
+                                    setEditGameForm({ ...editGameForm, supportsKnockout: e.target.checked })
+                                  }
+                                />
+                                Knockout
+                              </label>
+                            </div>
+                          </div>
+                        </div>
+                        <div>
+                          <label className={LABEL_CLASS}>Rules / Notes</label>
+                          <Textarea
+                            rows={2}
+                            value={editGameForm.rulesMarkdown}
+                            onChange={(e) =>
+                              setEditGameForm({ ...editGameForm, rulesMarkdown: e.target.value })
+                            }
+                          />
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setEditingGameId(null);
+                              setEditGameForm(null);
+                            }}
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={savingGameEdit}
+                            onClick={() => saveGameEdit(g.id)}
+                          >
+                            {savingGameEdit ? 'Saving...' : 'Save Game'}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              );
+            })}
+        </div>
       </div>
     </div>
   );
