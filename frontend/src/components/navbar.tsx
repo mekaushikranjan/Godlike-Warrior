@@ -118,7 +118,7 @@ export function Navbar() {
 
       {/* Desktop Fixed Left Icon Rail (Fixed Top Logo + Scrollable Middle Nav + Fixed Bottom Actions) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 hidden w-[104px] flex-col overflow-hidden border-r border-neutral-200 bg-white transition-transform duration-200 dark:border-neutral-800 dark:bg-black md:flex ${
+        className={`fixed inset-y-0 left-0 z-50 hidden w-[104px] flex-col overflow-visible border-r border-neutral-200 bg-white transition-transform duration-200 dark:border-neutral-800 dark:bg-black md:flex ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -158,7 +158,7 @@ export function Navbar() {
           })}
         </nav>
 
-        {/* Fixed Bottom Controls (Close, Theme, [Profile], Logout/Login) */}
+        {/* Fixed Bottom Controls (Close, Alerts, Profile Hover Menu) */}
         <div className="flex shrink-0 flex-col bg-white dark:bg-black">
           <button
             onClick={toggleSidebar}
@@ -170,51 +170,98 @@ export function Navbar() {
             <span>Close</span>
           </button>
 
-          <button
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="flex flex-col items-center justify-center gap-1.5 border-t border-neutral-200 py-3 text-[11px] font-semibold text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-950 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900 dark:hover:text-white cursor-pointer"
-            aria-label="Toggle theme"
-          >
-            <Sun className="hidden h-6 w-6 stroke-[1.8] dark:block" />
-            <Moon className="block h-6 w-6 stroke-[1.8] dark:hidden" />
-            <span>Theme</span>
-          </button>
-
-          {user || authPendingOnProtected ? (
-            <>
-              {!authPendingOnProtected && <NotificationBell variant="sidebar" />}
-              {!isSuperAdmin && !authPendingOnProtected && (
-                <Link
-                  href="/profile"
-                  className={`flex flex-col items-center justify-center gap-1.5 border-t border-neutral-200 py-3 text-[11px] font-semibold transition-colors dark:border-neutral-800 ${
-                    isActive('/profile')
-                      ? 'text-amber-700 dark:text-[#e0b86b]'
-                      : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-900 dark:hover:text-white'
-                  }`}
-                  title={user ? `Profile (${user.name})` : 'Profile'}
-                >
-                  <UserCircle2 className="h-6 w-6 stroke-[1.8]" />
-                  <span>Profile</span>
-                </Link>
-              )}
-              <button
-                onClick={logout}
-                className="flex flex-col items-center justify-center gap-1.5 border-t border-neutral-800 bg-black py-3.5 text-[11px] font-semibold text-white transition hover:bg-neutral-900 cursor-pointer"
-                title={user ? `Signed in as ${user.name}` : 'Logout'}
-              >
-                <LogOut className="h-6 w-6 stroke-[1.8]" />
-                <span>Logout</span>
-              </button>
-            </>
-          ) : (
-            <Link
-              href="/login"
-              className="flex flex-col items-center justify-center gap-1.5 border-t border-neutral-800 bg-black py-3.5 text-[11px] font-semibold text-white transition hover:bg-neutral-900"
-            >
-              <UserCircle2 className="h-6 w-6 stroke-[1.8]" />
-              <span>Login</span>
-            </Link>
+          {(user || authPendingOnProtected) && !authPendingOnProtected && (
+            <NotificationBell variant="sidebar" />
           )}
+
+          {/* Profile Icon with Hover Popover (Profile, Theme Toggle, Logout / Login) */}
+          <div className="group/profile relative border-t border-neutral-200 dark:border-neutral-800">
+            {user || authPendingOnProtected ? (
+              <Link
+                href={!isSuperAdmin && !authPendingOnProtected ? '/profile' : '#'}
+                onClick={(e) => {
+                  if (isSuperAdmin || authPendingOnProtected) e.preventDefault();
+                }}
+                className={`flex w-full flex-col items-center justify-center gap-1.5 py-3.5 text-[11px] font-semibold transition-colors ${
+                  isActive('/profile')
+                    ? 'bg-amber-500/10 text-amber-700 dark:bg-[#c6a15b]/15 dark:text-[#f3d383]'
+                    : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-900 dark:hover:text-white'
+                }`}
+                aria-label="Profile menu"
+              >
+                <UserCircle2 className="h-6 w-6 stroke-[1.8]" />
+                <span>Profile</span>
+              </Link>
+            ) : (
+              <Link
+                href="/login"
+                className="flex w-full flex-col items-center justify-center gap-1.5 py-3.5 text-[11px] font-semibold text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-900 dark:hover:text-white"
+                aria-label="Profile and login menu"
+              >
+                <UserCircle2 className="h-6 w-6 stroke-[1.8]" />
+                <span>Profile</span>
+              </Link>
+            )}
+
+            {/* Hover Popover Card */}
+            <div className="pointer-events-none absolute bottom-1 left-full z-50 pl-2 opacity-0 transition-all duration-150 group-hover/profile:pointer-events-auto group-hover/profile:opacity-100 group-focus-within/profile:pointer-events-auto group-focus-within/profile:opacity-100">
+              <div className="w-52 rounded-xl border border-neutral-200 bg-white p-2 shadow-2xl dark:border-neutral-800 dark:bg-neutral-950">
+                {user && (
+                  <div className="mb-1.5 border-b border-neutral-200 px-2.5 py-2 dark:border-neutral-800">
+                    <p className="truncate text-xs font-bold text-neutral-900 dark:text-white">
+                      {user.name}
+                    </p>
+                    <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#c6a15b]">
+                      {user.role.replace(/_/g, ' ')}
+                    </p>
+                  </div>
+                )}
+
+                {user && !isSuperAdmin && !authPendingOnProtected && (
+                  <Link
+                    href="/profile"
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-900 dark:hover:text-white"
+                  >
+                    <UserCircle2 className="h-4 w-4 text-[#c6a15b]" />
+                    <span>View Profile</span>
+                  </Link>
+                )}
+
+                <button
+                  onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                  className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-900 dark:hover:text-white cursor-pointer"
+                  aria-label="Toggle theme"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Sun className="hidden h-4 w-4 text-[#c6a15b] dark:block" />
+                    <Moon className="block h-4 w-4 text-[#c6a15b] dark:hidden" />
+                    <span>Theme</span>
+                  </span>
+                  <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-neutral-600 dark:bg-neutral-900 dark:text-neutral-400">
+                    {theme === 'dark' ? 'Dark' : 'Light'}
+                  </span>
+                </button>
+
+                {user || authPendingOnProtected ? (
+                  <button
+                    onClick={logout}
+                    className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40 cursor-pointer"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>Logout</span>
+                  </button>
+                ) : (
+                  <Link
+                    href="/login"
+                    className="mt-1 flex w-full items-center gap-2.5 rounded-lg bg-[#c6a15b] px-2.5 py-2 text-xs font-bold text-black transition hover:bg-[#d4b06a]"
+                  >
+                    <UserCircle2 className="h-4 w-4" />
+                    <span>Sign In</span>
+                  </Link>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       </aside>
 
