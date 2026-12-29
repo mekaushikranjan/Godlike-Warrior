@@ -106,12 +106,12 @@ export function NotificationBell({ variant = 'sidebar' }: { variant?: 'sidebar' 
       {variant === 'sidebar' ? (
         <button
           onClick={() => setOpen((v) => !v)}
-          className="relative flex w-full flex-col items-center justify-center gap-1 border-t border-neutral-200 py-3 text-[10px] font-semibold text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-950 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900 dark:hover:text-white cursor-pointer"
+          className="relative flex w-full flex-col items-center justify-center gap-1.5 border-t border-neutral-200 py-3 text-[11px] font-semibold text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-950 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900 dark:hover:text-white cursor-pointer"
           aria-label="Notifications"
           title="Notifications"
         >
           <span className="relative">
-            <Bell className="h-[19px] w-[19px] stroke-[1.8]" />
+            <Bell className="h-6 w-6 stroke-[1.8]" />
             {unreadCount > 0 && (
               <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#c6a15b] px-1 text-[9px] font-black text-black">
                 {unreadCount > 9 ? '9+' : unreadCount}

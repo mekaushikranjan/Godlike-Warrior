@@ -118,25 +118,25 @@ export function Navbar() {
 
       {/* Desktop Fixed Left Icon Rail (Fixed Top Logo + Scrollable Middle Nav + Fixed Bottom Actions) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 hidden w-[84px] flex-col overflow-hidden border-r border-neutral-200 bg-white transition-transform duration-200 dark:border-neutral-800 dark:bg-black md:flex ${
+        className={`fixed inset-y-0 left-0 z-50 hidden w-[104px] flex-col overflow-hidden border-r border-neutral-200 bg-white transition-transform duration-200 dark:border-neutral-800 dark:bg-black md:flex ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Fixed Top Logo */}
         <Link
           href={isSuperAdmin ? '/super-admin' : '/'}
-          className="flex h-20 shrink-0 items-center justify-center border-b border-neutral-200 bg-black p-2 dark:border-neutral-800"
+          className="flex h-22 shrink-0 items-center justify-center border-b border-neutral-200 bg-black p-2 dark:border-neutral-800"
           title="Godlike Warriors"
         >
           <img
             src="/images/logo.jpg"
             alt="Godlike Warriors Logo"
-            className="h-14 w-14 object-contain" decoding="async"
+            className="h-16 w-16 object-contain" decoding="async"
           />
         </Link>
 
         {/* Scrollable Middle Navigation */}
-        <nav className="flex flex-1 min-h-0 flex-col gap-0.5 overflow-y-auto py-2">
+        <nav className="flex flex-1 min-h-0 flex-col gap-1 overflow-y-auto py-2.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);
@@ -145,13 +145,13 @@ export function Navbar() {
                 key={item.href}
                 href={item.href}
                 title={item.fullLabel || item.label}
-                className={`group mx-1.5 flex shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2.5 text-center text-[10px] font-semibold tracking-tight transition-colors ${
+                className={`group mx-2 flex shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl px-1.5 py-3 text-center text-[11px] font-semibold tracking-tight transition-colors ${
                   active
                     ? 'bg-amber-500/10 text-amber-700 dark:bg-[#c6a15b]/15 dark:text-[#f3d383]'
                     : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950 dark:text-neutral-300 dark:hover:bg-neutral-900 dark:hover:text-white'
                 }`}
               >
-                <Icon className="h-[19px] w-[19px] shrink-0 stroke-[1.8]" />
+                <Icon className="h-6 w-6 shrink-0 stroke-[1.8]" />
                 <span className="leading-tight">{item.label}</span>
               </Link>
             );
@@ -162,21 +162,21 @@ export function Navbar() {
         <div className="flex shrink-0 flex-col bg-white dark:bg-black">
           <button
             onClick={toggleSidebar}
-            className="flex flex-col items-center justify-center gap-1 border-t border-neutral-200 py-3 text-[10px] font-semibold text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-950 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900 dark:hover:text-white cursor-pointer"
+            className="flex flex-col items-center justify-center gap-1.5 border-t border-neutral-200 py-3 text-[11px] font-semibold text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-950 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900 dark:hover:text-white cursor-pointer"
             aria-label="Close sidebar"
             title="Close sidebar"
           >
-            <PanelLeftClose className="h-[19px] w-[19px] stroke-[1.8]" />
+            <PanelLeftClose className="h-6 w-6 stroke-[1.8]" />
             <span>Close</span>
           </button>
 
           <button
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="flex flex-col items-center justify-center gap-1 border-t border-neutral-200 py-3 text-[10px] font-semibold text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-950 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900 dark:hover:text-white cursor-pointer"
+            className="flex flex-col items-center justify-center gap-1.5 border-t border-neutral-200 py-3 text-[11px] font-semibold text-neutral-700 transition hover:bg-neutral-100 hover:text-neutral-950 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900 dark:hover:text-white cursor-pointer"
             aria-label="Toggle theme"
           >
-            <Sun className="hidden h-[19px] w-[19px] stroke-[1.8] dark:block" />
-            <Moon className="block h-[19px] w-[19px] stroke-[1.8] dark:hidden" />
+            <Sun className="hidden h-6 w-6 stroke-[1.8] dark:block" />
+            <Moon className="block h-6 w-6 stroke-[1.8] dark:hidden" />
             <span>Theme</span>
           </button>
 
@@ -186,32 +186,32 @@ export function Navbar() {
               {!isSuperAdmin && !authPendingOnProtected && (
                 <Link
                   href="/profile"
-                  className={`flex flex-col items-center justify-center gap-1 border-t border-neutral-200 py-3 text-[10px] font-semibold transition-colors dark:border-neutral-800 ${
+                  className={`flex flex-col items-center justify-center gap-1.5 border-t border-neutral-200 py-3 text-[11px] font-semibold transition-colors dark:border-neutral-800 ${
                     isActive('/profile')
                       ? 'text-amber-700 dark:text-[#e0b86b]'
                       : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-900 dark:hover:text-white'
                   }`}
                   title={user ? `Profile (${user.name})` : 'Profile'}
                 >
-                  <UserCircle2 className="h-[19px] w-[19px] stroke-[1.8]" />
+                  <UserCircle2 className="h-6 w-6 stroke-[1.8]" />
                   <span>Profile</span>
                 </Link>
               )}
               <button
                 onClick={logout}
-                className="flex flex-col items-center justify-center gap-1 border-t border-neutral-800 bg-black py-3.5 text-[10px] font-semibold text-white transition hover:bg-neutral-900 cursor-pointer"
+                className="flex flex-col items-center justify-center gap-1.5 border-t border-neutral-800 bg-black py-3.5 text-[11px] font-semibold text-white transition hover:bg-neutral-900 cursor-pointer"
                 title={user ? `Signed in as ${user.name}` : 'Logout'}
               >
-                <LogOut className="h-[19px] w-[19px] stroke-[1.8]" />
+                <LogOut className="h-6 w-6 stroke-[1.8]" />
                 <span>Logout</span>
               </button>
             </>
           ) : (
             <Link
               href="/login"
-              className="flex flex-col items-center justify-center gap-1 border-t border-neutral-800 bg-black py-3.5 text-[10px] font-semibold text-white transition hover:bg-neutral-900"
+              className="flex flex-col items-center justify-center gap-1.5 border-t border-neutral-800 bg-black py-3.5 text-[11px] font-semibold text-white transition hover:bg-neutral-900"
             >
-              <UserCircle2 className="h-[19px] w-[19px] stroke-[1.8]" />
+              <UserCircle2 className="h-6 w-6 stroke-[1.8]" />
               <span>Login</span>
             </Link>
           )}

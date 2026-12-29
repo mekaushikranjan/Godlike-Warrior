@@ -43,7 +43,7 @@ export function AppShell({
           {navbar}
           <main
             className={`flex min-h-screen flex-col transition-all duration-200 ${
-              sidebarOpen ? 'md:pl-[84px]' : 'md:pl-0'
+              sidebarOpen ? 'md:pl-[104px]' : 'md:pl-0'
             }`}
           >
             <div className="flex-1">{children}</div>
