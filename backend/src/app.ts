@@ -48,7 +48,9 @@ export function createApp() {
     })
   );
   app.use(express.json({ limit: '4mb' }));
-  app.use(morgan(process.env.NODE_ENV === 'test' ? 'tiny' : 'dev'));
+  if (typeof (globalThis as any).WebSocketPair === 'undefined') {
+    app.use(morgan(process.env.NODE_ENV === 'test' ? 'tiny' : 'dev'));
+  }
   app.use(
     '/api/v1',
     rateLimit({
