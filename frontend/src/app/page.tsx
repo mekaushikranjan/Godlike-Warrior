@@ -48,7 +48,7 @@ export default async function HomePage() {
       {/* Full-Bleed Hero */}
       <section className="relative flex min-h-[78vh] w-full items-center justify-center overflow-hidden bg-black px-6 py-20 text-center text-white">
         <img
-          src="/images/hero-banner.jpg"
+          src="/images/hero-bg.jpg"
           alt="Godlike Warriors Arena"
           className="absolute inset-0 h-full w-full object-cover object-center opacity-90" decoding="async"
         />
