@@ -70,7 +70,7 @@ export default async function HomePage() {
           </h1>
 
           <p className="max-w-2xl text-sm font-bold uppercase tracking-wider text-neutral-100 sm:text-base">
-            JOIN INDIA&apos;S PREMIER MULTI-LEVEL ESPORTS CHAMPIONSHIP — FROM CAMPUS QUALIFIERS TO NATIONAL FINALS.
+            RISE THROUGH THE RANKS. CONQUER THE ARENA. CLAIM YOUR GLORY
           </p>
         </div>
 
