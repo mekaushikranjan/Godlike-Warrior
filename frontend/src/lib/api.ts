@@ -1,5 +1,7 @@
 export const API_BASE =
-  typeof window !== 'undefined' ? '/api/v1' : (process.env.BACKEND_API_URL ?? '');
+  typeof window !== 'undefined'
+    ? process.env.NEXT_PUBLIC_API_URL || '/api/v1'
+    : (process.env.BACKEND_API_URL ?? '');
 
 export interface FirebaseClientConfig {
   apiKey: string;
