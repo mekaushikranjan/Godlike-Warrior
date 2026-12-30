@@ -109,36 +109,26 @@ export function SuperAdminConsole({ initialTab = 'overview' }: { initialTab?: Ad
     if (loading || !user || user.role !== 'SUPER_ADMIN') return;
     setRefreshing(true);
     try {
-      const [
-        dashRes,
-        colRes,
-        playersRes,
-        pDocsRes,
-        teamsRes,
-        tourRes,
-        gamesRes,
-        seasonsRes,
-        disputesRes,
-        corrRes,
-        sponsorsRes,
-        contentRes,
-        usersRes,
-        settingsRes,
-        aboutImgRes,
-        auditRes,
-      ] = await Promise.all([
+      // Batch requests in groups of 4 so Cloudflare Workers isolate concurrency limits are never exceeded
+      const [dashRes, colRes, playersRes, pDocsRes] = await Promise.all([
         apiFetch('/super-admin/dashboard'),
         apiFetch('/colleges/admin/queue'),
         apiFetch('/players'),
         apiFetch('/super-admin/player-documents'),
+      ]);
+      const [teamsRes, tourRes, gamesRes, seasonsRes] = await Promise.all([
         apiFetch('/teams'),
         apiFetch('/super-admin/tournaments'),
         apiFetch('/games'),
         apiFetch('/seasons'),
+      ]);
+      const [disputesRes, corrRes, sponsorsRes, contentRes] = await Promise.all([
         apiFetch('/disputes'),
         apiFetch('/super-admin/correction-requests'),
         apiFetch('/super-admin/sponsors'),
         apiFetch('/super-admin/content'),
+      ]);
+      const [usersRes, settingsRes, aboutImgRes, auditRes] = await Promise.all([
         apiFetch('/super-admin/users'),
         apiFetch('/super-admin/settings/open-decisions'),
         apiFetch('/super-admin/settings/about-images'),

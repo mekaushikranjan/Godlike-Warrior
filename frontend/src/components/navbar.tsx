@@ -237,7 +237,8 @@ export function Navbar() {
                     <span>Theme</span>
                   </span>
                   <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-neutral-600 dark:bg-neutral-900 dark:text-neutral-400">
-                    {theme === 'dark' ? 'Dark' : 'Light'}
+                    <span className="hidden dark:inline">Dark</span>
+                    <span className="inline dark:hidden">Light</span>
                   </span>
                 </button>
 
