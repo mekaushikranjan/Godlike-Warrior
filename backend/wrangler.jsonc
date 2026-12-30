@@ -1,9 +1,12 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "godlike-warriors-api",
-  "main": "dist/index.js",
-  "compatibility_date": "2025-03-01",
+  "main": "src/worker.ts",
+  "compatibility_date": "2025-09-01",
   "compatibility_flags": ["nodejs_compat"],
+  "alias": {
+    "iconv-lite": "./src/lib/iconv-stub.ts"
+  },
   "routes": [
     { "pattern": "api.godlikewarriors.com", "custom_domain": true }
   ],
@@ -17,6 +20,10 @@
   "vars": {
     "NODE_ENV": "production",
     "FRONTEND_URL": "https://godlikewarriors.com,https://www.godlikewarriors.com",
-    "CLOUDFLARE_D1_DATABASE_ID": "ac1df7cb-d58e-4be5-921c-3f2e7397827f"
+    "CLOUDFLARE_D1_DATABASE_ID": "ac1df7cb-d58e-4be5-921c-3f2e7397827f",
+    "STORAGE_PROVIDER": "r2",
+    "S3_BUCKET": "godlikewarrior",
+    "S3_REGION": "auto",
+    "ENABLE_BULLMQ": "false"
   }
 }

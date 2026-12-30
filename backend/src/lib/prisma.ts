@@ -38,10 +38,22 @@ export function createPrismaForD1(db: D1Database): PrismaClient {
 
 const globalForPrisma = globalThis as unknown as {
   __gwPrisma?: PrismaClient;
+  __gwD1Bound?: boolean;
 };
 
-export const prisma = globalForPrisma.__gwPrisma ?? createPrismaClient();
-
-if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.__gwPrisma = prisma;
+export function bindD1Database(db: D1Database) {
+  if (globalForPrisma.__gwD1Bound && globalForPrisma.__gwPrisma) return;
+  globalForPrisma.__gwPrisma = createPrismaForD1(db);
+  globalForPrisma.__gwD1Bound = true;
 }
+
+export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
+  get(_target, prop, receiver) {
+    if (!globalForPrisma.__gwPrisma) {
+      globalForPrisma.__gwPrisma = createPrismaClient();
+    }
+    const client = globalForPrisma.__gwPrisma as any;
+    const val = Reflect.get(client, prop, receiver);
+    return typeof val === 'function' ? val.bind(client) : val;
+  },
+});
