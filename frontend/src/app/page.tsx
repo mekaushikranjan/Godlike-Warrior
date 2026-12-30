@@ -150,14 +150,14 @@ export default async function HomePage() {
         </section>
 
         {/* Official Games Section */}
-        <section className="space-y-5">
-          <div className="flex items-center justify-between">
+        <section className="min-w-0 space-y-5 overflow-hidden">
+          <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
               <span className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-[#e0b86b]">
                 Active Titles
               </span>
-              <h2 className="font-display text-3xl font-extrabold uppercase tracking-tight text-neutral-950 dark:text-white flex items-center gap-2.5">
-                <Gamepad2 className="h-6 w-6 text-[#c6a15b]" />
+              <h2 className="flex items-center gap-2.5 font-display text-2xl font-extrabold uppercase tracking-tight text-neutral-950 dark:text-white sm:text-3xl">
+                <Gamepad2 className="h-6 w-6 shrink-0 text-[#c6a15b]" />
                 Official Games
               </h2>
             </div>
@@ -174,12 +174,12 @@ export default async function HomePage() {
               Official game titles will appear here once configured.
             </Card>
           ) : (
-            <div className="flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory">
+            <div className="flex w-full gap-3 overflow-x-auto pb-3 snap-x snap-mandatory sm:gap-4">
               {games.map((g: any) => (
                 <Link
                   key={g.id}
                   href={`/games/${g.slug}`}
-                  className="group block w-72 shrink-0 snap-start sm:w-80"
+                  className="group block w-[260px] shrink-0 snap-start sm:w-80"
                 >
                   <Card className="flex items-center justify-between gap-4 px-5 py-4 transition group-hover:border-[#c6a15b]">
                     <div className="flex min-w-0 items-center gap-3.5">

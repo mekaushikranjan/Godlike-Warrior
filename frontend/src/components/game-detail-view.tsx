@@ -70,9 +70,9 @@ export function GameDetailView({
     ?.winnerTeam?.name;
 
   return (
-    <div className="pb-24">
+    <div className="pb-24 overflow-x-hidden">
       {/* Top Wide Atmospheric Banner */}
-      <section className="relative h-[300px] w-full overflow-hidden bg-black text-white sm:h-[340px]">
+      <section className="relative h-[240px] w-full overflow-hidden bg-black text-white sm:h-[340px]">
         <img
           src={game.bannerUrl || '/images/hero-banner.jpg'}
           alt={game.name}
@@ -81,7 +81,7 @@ export function GameDetailView({
         <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/45 to-black/65" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/35" />
 
-        <div className="relative z-10 mx-auto flex h-full max-w-6xl items-start justify-between px-4 pt-6 sm:px-6 sm:pt-8">
+        <div className="relative z-10 mx-auto flex h-full max-w-6xl flex-wrap items-start justify-between gap-3 px-4 pt-5 sm:px-6 sm:pt-8">
           <Link
             href="/games"
             className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/60 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-200 backdrop-blur-sm transition hover:border-[#c6a15b] hover:text-[#f3d383]"
@@ -117,7 +117,7 @@ export function GameDetailView({
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         {/* Overlapping Floating Editorial Card */}
-        <div className="relative z-20 -mt-20 rounded-3xl border border-neutral-200 bg-white p-7 shadow-xl dark:border-neutral-800 dark:bg-black sm:p-10">
+        <div className="relative z-20 -mt-16 rounded-2xl border border-neutral-200 bg-white p-5 shadow-xl dark:border-neutral-800 dark:bg-black sm:-mt-20 sm:rounded-3xl sm:p-10">
           <div className="flex flex-wrap items-center gap-4">
             {game.logoUrl ? (
               <img
@@ -130,8 +130,8 @@ export function GameDetailView({
                 {(game.name || 'GM').slice(0, 2).toUpperCase()}
               </div>
             )}
-            <div>
-              <h1 className="font-display text-4xl font-black uppercase tracking-tight text-neutral-950 dark:text-white sm:text-5xl">
+            <div className="min-w-0 flex-1">
+              <h1 className="break-words font-display text-3xl font-black uppercase tracking-tight text-neutral-950 dark:text-white sm:text-5xl">
                 {game.name}
               </h1>
               <div className="mt-1 flex flex-wrap items-center gap-3 text-xs font-semibold text-neutral-500 dark:text-neutral-400">
@@ -156,8 +156,8 @@ export function GameDetailView({
         </div>
 
         {/* 2-Column Editorial Spotlight (Text Left / Visual Card Right) */}
-        <section className="mt-12 grid items-center gap-10 lg:grid-cols-2">
-          <div className="space-y-5">
+        <section className="mt-10 grid items-center gap-8 sm:mt-12 lg:grid-cols-2 lg:gap-10">
+          <div className="min-w-0 space-y-5">
             <div className="space-y-2">
               <span className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-[#e0b86b]">
                 Competitive Circuit

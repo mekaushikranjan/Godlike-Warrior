@@ -22,8 +22,8 @@ export default async function GamesIndexPage() {
   const games: any[] = await getGames();
 
   return (
-    <div className="pb-20">
-      <section className="relative overflow-hidden border-b border-neutral-800 bg-black px-6 py-14 text-white">
+    <div className="pb-20 overflow-x-hidden">
+      <section className="relative overflow-hidden border-b border-neutral-800 bg-black px-4 py-10 text-white sm:px-6 sm:py-14">
         <img
           src="/images/hero-banner.jpg"
           alt="Official Games"
@@ -45,39 +45,37 @@ export default async function GamesIndexPage() {
         </div>
       </section>
 
-      <div className="mx-auto mt-10 max-w-6xl px-4">
+      <div className="mx-auto mt-8 max-w-6xl px-4 sm:mt-10 sm:px-6">
         {games.length === 0 ? (
-          <Card className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
+          <Card className="p-8 text-center text-sm text-neutral-500 dark:text-neutral-400 sm:p-10">
             No active games configured yet.
           </Card>
         ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
             {games.map((g) => {
               const roles: string[] = Array.isArray(g.inGameRoles) ? g.inGameRoles : [];
               const formats: string[] = Array.isArray(g.formats) ? g.formats : [];
               return (
-                <Link key={g.id} href={`/games/${g.slug}`} className="group">
-                  <Card className="flex h-full flex-col justify-between gap-5 p-6 transition group-hover:border-[#c6a15b]">
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-4">
+                <Link key={g.id} href={`/games/${g.slug}`} className="group block min-w-0">
+                  <Card className="flex h-full min-w-0 flex-col justify-between gap-4 p-4 transition group-hover:border-[#c6a15b] sm:gap-5 sm:p-6">
+                    <div className="min-w-0 space-y-4">
+                      <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
                         {g.logoUrl ? (
                           <img
                             src={g.logoUrl}
                             alt={g.name}
-                            className="h-16 w-16 shrink-0 rounded-xl border border-neutral-200 bg-neutral-950 p-1.5 object-contain dark:border-neutral-800" loading="lazy" decoding="async"
+                            className="h-14 w-14 shrink-0 rounded-xl border border-neutral-200 bg-neutral-950 p-1.5 object-contain dark:border-neutral-800 sm:h-16 sm:w-16" loading="lazy" decoding="async"
                           />
                         ) : (
-                          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-black font-display text-xl font-black text-[#f3d383]">
+                          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-black font-display text-lg font-black text-[#f3d383] sm:h-16 sm:w-16 sm:text-xl">
                             {(g.name || 'GM').slice(0, 2).toUpperCase()}
                           </div>
                         )}
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <h2 className="truncate font-display text-2xl font-black uppercase">
-                              {g.name}
-                            </h2>
-                          </div>
-                          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                        <div className="min-w-0 flex-1">
+                          <h2 className="line-clamp-2 break-words font-display text-xl font-black uppercase leading-tight sm:text-2xl">
+                            {g.name}
+                          </h2>
+                          <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
                             {g.teamSize}v{g.teamSize}
                             {g.substitutesCount > 0 ? ` (+${g.substitutesCount} sub)` : ''}
                           </p>
