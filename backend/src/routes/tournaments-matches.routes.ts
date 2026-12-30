@@ -7,7 +7,7 @@ import {
   tournamentCreateSchema,
 } from '../shared';
 import { prisma } from '../lib/prisma';
-import { cacheDelPrefix } from '../lib/cache';
+import { cacheDelPrefix, cacheGetOrSet } from '../lib/cache';
 import {
   assertCollegeOwnership,
   authenticate,
@@ -47,11 +47,15 @@ const router = Router();
 // GAMES & TOURNAMENT TEMPLATES (PDF §3.2)
 // ==============================================================================
 router.get('/games', async (_req, res) => {
-  const games = await prisma.game.findMany({
-    include: { templates: true },
-    orderBy: { name: 'asc' },
+  const payload = await cacheGetOrSet('pub:games', 120, async () => {
+    const games = await prisma.game.findMany({
+      include: { templates: true },
+      orderBy: { name: 'asc' },
+    });
+    return { games };
   });
-  return res.json({ games });
+  res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300');
+  return res.json(payload);
 });
 
 router.get('/games/:id/config', async (req, res) => {
@@ -932,7 +936,7 @@ router.post('/matches/:matchId/score', authenticate, requireAdminTotp, async (re
         error: 'College admins can only enter scores for their own campus-level matches.',
       });
     }
-  } else if (match.conflictUserIds.includes(req.user!.id)) {
+  } else if (Array.isArray(match.conflictUserIds) && match.conflictUserIds.includes(req.user!.id)) {
     return res.status(403).json({
       error: 'Conflict-of-interest safeguard: hand this approval to another Super Admin.',
     });

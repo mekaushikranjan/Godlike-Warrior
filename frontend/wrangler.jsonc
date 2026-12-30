@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "godlike-warriors-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-03-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "routes": [
+    { "pattern": "godlikewarriors.com", "custom_domain": true },
+    { "pattern": "www.godlikewarriors.com", "custom_domain": true }
+  ],
+  "vars": {
+    "NEXT_PUBLIC_SITE_URL": "https://godlikewarriors.com",
+    "BACKEND_API_URL": "https://api.godlikewarriors.com/api/v1",
+    "BACKEND_WS_URL": ""
+  }
+}

@@ -54,8 +54,8 @@ router.get('/search-claimable', authenticate, async (req, res) => {
   const searchFilter = q
     ? {
         OR: [
-          { name: { contains: q, mode: 'insensitive' as const } },
-          { city: { contains: q, mode: 'insensitive' as const } },
+          { name: { contains: q } },
+          { city: { contains: q } },
         ],
       }
     : {};
@@ -187,21 +187,21 @@ router.post('/register', authenticate, async (req, res) => {
     if (data.name && data.city) {
       duplicateConditions.push({
         AND: [
-          { name: { equals: data.name, mode: 'insensitive' } },
-          { city: { equals: data.city, mode: 'insensitive' } },
+          { name: { equals: data.name } },
+          { city: { equals: data.city } },
         ],
       });
     } else if (data.name) {
-      duplicateConditions.push({ name: { equals: data.name, mode: 'insensitive' } });
+      duplicateConditions.push({ name: { equals: data.name } });
     }
     if (data.officialEmailDomain) {
       duplicateConditions.push({
-        officialEmailDomain: { equals: data.officialEmailDomain, mode: 'insensitive' },
+        officialEmailDomain: { equals: data.officialEmailDomain },
       });
     }
     if (data.registrationNumber) {
       duplicateConditions.push({
-        registrationNumber: { equals: data.registrationNumber, mode: 'insensitive' },
+        registrationNumber: { equals: data.registrationNumber },
       });
     }
 

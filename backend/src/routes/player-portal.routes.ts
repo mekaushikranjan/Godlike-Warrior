@@ -80,8 +80,8 @@ router.get('/approved-colleges', async (req, res) => {
       ...(q
         ? {
             OR: [
-              { name: { contains: q, mode: 'insensitive' } },
-              { city: { contains: q, mode: 'insensitive' } },
+              { name: { contains: q } },
+              { city: { contains: q } },
             ],
           }
         : {}),

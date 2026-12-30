@@ -64,7 +64,7 @@ router.post(
     const sponsor = await prisma.sponsorApplication.findUnique({ where: { id: req.params.id } });
     if (!sponsor) return res.status(404).json({ error: 'Sponsor application not found' });
 
-    if (sponsor.conflictUserIds.includes(req.user!.id)) {
+    if (Array.isArray(sponsor.conflictUserIds) && sponsor.conflictUserIds.includes(req.user!.id)) {
       return res.status(403).json({
         error: 'Conflict-of-interest safeguard: hand this sponsor review to another Super Admin.',
       });
@@ -410,9 +410,9 @@ router.get('/users', requirePermission(PERMISSIONS.STAFF_MANAGE_ADMINS), async (
     where: q
       ? {
           OR: [
-            { name: { contains: q, mode: 'insensitive' } },
-            { email: { contains: q, mode: 'insensitive' } },
-            { displayName: { contains: q, mode: 'insensitive' } },
+            { name: { contains: q } },
+            { email: { contains: q } },
+            { displayName: { contains: q } },
           ],
         }
       : undefined,

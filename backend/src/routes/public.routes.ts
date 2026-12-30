@@ -39,8 +39,8 @@ const sponsorLimiter = rateLimit({
 });
 
 router.get('/overview', async (_req, res) => {
-  const payload = await cacheGetOrSet('pub:overview', 30, async () => {
-    const [activeSeason, games, tournaments, collegesCount, news, faqs, settings, aboutImagesSetting] =
+  const payload = await cacheGetOrSet('pub:overview', 60, async () => {
+    const [activeSeason, games, tournaments, collegesCount, contentItems, settingsRows] =
       await Promise.all([
         prisma.season.findFirst({
           where: { status: { in: ['PUBLISHED', 'RUNNING'] } },
@@ -49,23 +49,26 @@ router.get('/overview', async (_req, res) => {
         prisma.game.findMany({ where: { isRetired: false }, orderBy: { name: 'asc' } }),
         prisma.tournament.findMany({
           where: { isApproved: true },
-          include: { game: true, _count: { select: { entries: true, matches: true } } },
+          include: {
+            game: { select: { id: true, slug: true, name: true, logoUrl: true } },
+            _count: { select: { entries: true, matches: true } },
+          },
           orderBy: [{ startDate: 'desc' }, { createdAt: 'desc' }],
           take: 8,
         }),
         prisma.college.count({ where: { isPublicLive: true, status: 'APPROVED' } }),
         prisma.contentItem.findMany({
-          where: { isPublished: true, kind: 'NEWS' },
+          where: { isPublished: true, kind: { in: ['NEWS', 'FAQ'] } },
           orderBy: { createdAt: 'desc' },
-          take: 4,
         }),
-        prisma.contentItem.findMany({
-          where: { isPublished: true, kind: 'FAQ' },
-          orderBy: { createdAt: 'asc' },
+        prisma.platformSetting.findMany({
+          where: { key: { in: ['open_decisions', 'about_images'] } },
         }),
-        prisma.platformSetting.findUnique({ where: { key: 'open_decisions' } }),
-        prisma.platformSetting.findUnique({ where: { key: 'about_images' } }),
       ]);
+
+    const news = contentItems.filter((c) => c.kind === 'NEWS').slice(0, 4);
+    const faqs = contentItems.filter((c) => c.kind === 'FAQ').reverse();
+    const settingsMap = new Map(settingsRows.map((s) => [s.key, s.value]));
 
     return {
       activeSeason,
@@ -78,12 +81,12 @@ router.get('/overview', async (_req, res) => {
       },
       news,
       faqs,
-      openDecisions: settings?.value ?? DEFAULT_OPEN_DECISIONS,
-      aboutImages: aboutImagesSetting?.value ?? {},
+      openDecisions: settingsMap.get('open_decisions') ?? DEFAULT_OPEN_DECISIONS,
+      aboutImages: settingsMap.get('about_images') ?? {},
     };
   });
 
-  res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=60');
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
   return res.json(payload);
 });
 
@@ -100,14 +103,14 @@ router.get('/colleges', async (req, res) => {
           ...(search
             ? {
                 OR: [
-                  { name: { contains: search, mode: 'insensitive' } },
-                  { city: { contains: search, mode: 'insensitive' } },
-                  { state: { contains: search, mode: 'insensitive' } },
-                  { affiliatedUniversity: { contains: search, mode: 'insensitive' } },
+                  { name: { contains: search } },
+                  { city: { contains: search } },
+                  { state: { contains: search } },
+                  { affiliatedUniversity: { contains: search } },
                 ],
               }
             : {}),
-          ...(state ? { state: { equals: state, mode: 'insensitive' } } : {}),
+          ...(state ? { state: { equals: state } } : {}),
         },
         select: {
           id: true,
@@ -168,67 +171,82 @@ router.get('/colleges/:slug', async (req, res) => {
 });
 
 router.get('/games/:slug', async (req, res) => {
-  const game = await prisma.game.findFirst({
-    where: {
-      OR: [{ slug: req.params.slug }, { id: req.params.slug }],
-      isRetired: false,
-    },
-  });
-  if (!game) return res.status(404).json({ error: 'Game not found' });
-
-  const now = new Date();
-  const tournaments = await prisma.tournament.findMany({
-    where: { gameId: game.id, isApproved: true },
-    include: {
-      game: true,
-      season: { select: { id: true, name: true } },
-      hostCollege: { select: { id: true, name: true, city: true } },
-      _count: { select: { entries: true, matches: true } },
-      matches: {
-        where: { status: { in: ['COMPLETED', 'LOCKED'] } },
-        include: {
-          teamA: { select: { id: true, name: true } },
-          teamB: { select: { id: true, name: true } },
-          winnerTeam: { select: { id: true, name: true } },
-        },
-        orderBy: [{ roundNumber: 'desc' }, { matchNumber: 'desc' }],
-        take: 3,
+  const slug = String(req.params.slug);
+  const payload = await cacheGetOrSet(`pub:game:${slug}`, 60, async () => {
+    const game = await prisma.game.findFirst({
+      where: {
+        OR: [{ slug }, { id: slug }],
+        isRetired: false,
       },
-    },
-    orderBy: { startDate: 'desc' },
+    });
+    if (!game) return null;
+
+    const now = new Date();
+    const tournaments = await prisma.tournament.findMany({
+      where: { gameId: game.id, isApproved: true },
+      include: {
+        game: { select: { id: true, slug: true, name: true, logoUrl: true } },
+        season: { select: { id: true, name: true } },
+        hostCollege: { select: { id: true, name: true, city: true } },
+        _count: { select: { entries: true, matches: true } },
+        matches: {
+          where: { status: { in: ['COMPLETED', 'LOCKED'] } },
+          include: {
+            teamA: { select: { id: true, name: true } },
+            teamB: { select: { id: true, name: true } },
+            winnerTeam: { select: { id: true, name: true } },
+          },
+          orderBy: [{ roundNumber: 'desc' }, { matchNumber: 'desc' }],
+          take: 3,
+        },
+      },
+      orderBy: { startDate: 'desc' },
+    });
+
+    const previousTournaments = tournaments.filter(
+      (t) => t.status === 'COMPLETED' || t.status === 'CANCELLED' || new Date(t.endDate) < now
+    );
+    const activeTournaments = tournaments.filter(
+      (t) => t.status !== 'COMPLETED' && t.status !== 'CANCELLED' && new Date(t.endDate) >= now
+    );
+
+    return {
+      game,
+      activeTournaments,
+      previousTournaments,
+    };
   });
 
-  const previousTournaments = tournaments.filter(
-    (t) => t.status === 'COMPLETED' || t.status === 'CANCELLED' || new Date(t.endDate) < now
-  );
-  const activeTournaments = tournaments.filter(
-    (t) => t.status !== 'COMPLETED' && t.status !== 'CANCELLED' && new Date(t.endDate) >= now
-  );
-
-  return res.json({
-    game,
-    activeTournaments,
-    previousTournaments,
-  });
+  if (!payload) return res.status(404).json({ error: 'Game not found' });
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
+  return res.json(payload);
 });
 
 router.get('/tournaments', async (req, res) => {
   const level = req.query.level ? String(req.query.level) : undefined;
   const gameId = req.query.gameId ? String(req.query.gameId) : undefined;
-  const tournaments = await prisma.tournament.findMany({
-    where: {
-      isApproved: true,
-      ...(level ? { level: level as any } : {}),
-      ...(gameId ? { gameId } : {}),
-    },
-    include: {
-      game: true,
-      season: { select: { id: true, name: true, status: true } },
-      _count: { select: { entries: true, matches: true } },
-    },
-    orderBy: [{ startDate: 'desc' }, { createdAt: 'desc' }],
-  });
-  return res.json({ tournaments });
+  const payload = await cacheGetOrSet(
+    `pub:tournaments:${level || 'all'}:${gameId || 'all'}`,
+    45,
+    async () => {
+      const tournaments = await prisma.tournament.findMany({
+        where: {
+          isApproved: true,
+          ...(level ? { level: level as any } : {}),
+          ...(gameId ? { gameId } : {}),
+        },
+        include: {
+          game: { select: { id: true, slug: true, name: true, logoUrl: true, teamSize: true } },
+          season: { select: { id: true, name: true, status: true } },
+          _count: { select: { entries: true, matches: true } },
+        },
+        orderBy: [{ startDate: 'desc' }, { createdAt: 'desc' }],
+      });
+      return { tournaments };
+    }
+  );
+  res.setHeader('Cache-Control', 'public, s-maxage=45, stale-while-revalidate=90');
+  return res.json(payload);
 });
 
 router.get('/tournaments/:id', async (req, res) => {
@@ -344,59 +362,74 @@ router.get('/tournaments/:id', async (req, res) => {
 
 router.get('/leaderboards', async (req, res) => {
   const gameId = req.query.gameId ? String(req.query.gameId) : undefined;
-  const teams = await prisma.team.findMany({
-    where: {
-      isDisbanded: false,
-      ...(gameId ? { gameId } : {}),
-      college: { isPublicLive: true },
-    },
-    include: {
-      college: { select: { id: true, name: true, slug: true, city: true, state: true } },
-      game: { select: { id: true, name: true, shortCode: true } },
-      _count: { select: { matchesWon: true, entries: true } },
-    },
-    orderBy: { matchesWon: { _count: 'desc' } },
-    take: 50,
+  const payload = await cacheGetOrSet(`pub:leaderboards:${gameId || 'all'}`, 60, async () => {
+    const teams = await prisma.team.findMany({
+      where: {
+        isDisbanded: false,
+        ...(gameId ? { gameId } : {}),
+        college: { isPublicLive: true },
+      },
+      include: {
+        college: { select: { id: true, name: true, slug: true, city: true, state: true } },
+        game: { select: { id: true, name: true, shortCode: true } },
+        _count: { select: { matchesWon: true, entries: true } },
+      },
+      orderBy: { matchesWon: { _count: 'desc' } },
+      take: 50,
+    });
+    return { leaderboard: teams };
   });
-  return res.json({ leaderboard: teams });
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
+  return res.json(payload);
 });
 
 router.get('/calendar', async (req, res) => {
   const { month, gameId, level, city, state } = req.query;
-  const settings = await prisma.platformSetting.findUnique({ where: { key: 'open_decisions' } });
-  const openDecisions = (settings?.value as any) || DEFAULT_OPEN_DECISIONS;
+  const cacheKey = `pub:calendar:${month || ''}:${gameId || ''}:${level || ''}:${city || ''}:${state || ''}`;
+  const payload = await cacheGetOrSet(cacheKey, 60, async () => {
+    const settings = await prisma.platformSetting.findUnique({ where: { key: 'open_decisions' } });
+    const openDecisions = (settings?.value as any) || DEFAULT_OPEN_DECISIONS;
 
-  const allowedSeasonStatuses = openDecisions.showTentativeCalendarBeforeConfirmed
-    ? ['PLANNING', 'CONFIRMED', 'PUBLISHED', 'RUNNING', 'COMPLETED']
-    : ['CONFIRMED', 'PUBLISHED', 'RUNNING', 'COMPLETED'];
+    const allowedSeasonStatuses = openDecisions.showTentativeCalendarBeforeConfirmed
+      ? ['PLANNING', 'CONFIRMED', 'PUBLISHED', 'RUNNING', 'COMPLETED']
+      : ['CONFIRMED', 'PUBLISHED', 'RUNNING', 'COMPLETED'];
 
-  const tournaments = await prisma.tournament.findMany({
-    where: {
-      isApproved: true,
-      season: { status: { in: allowedSeasonStatuses as any } },
-      ...(gameId ? { gameId: String(gameId) } : {}),
-      ...(level ? { level: String(level) as any } : {}),
-      ...(city ? { city: { contains: String(city), mode: 'insensitive' } } : {}),
-      ...(state ? { state: { contains: String(state), mode: 'insensitive' } } : {}),
-    },
-    include: { game: true, season: { select: { id: true, name: true, status: true } } },
-    orderBy: { startDate: 'asc' },
+    const tournaments = await prisma.tournament.findMany({
+      where: {
+        isApproved: true,
+        season: { status: { in: allowedSeasonStatuses as any } },
+        ...(gameId ? { gameId: String(gameId) } : {}),
+        ...(level ? { level: String(level) as any } : {}),
+        ...(city ? { city: { contains: String(city) } } : {}),
+        ...(state ? { state: { contains: String(state) } } : {}),
+      },
+      include: {
+        game: { select: { id: true, slug: true, name: true, logoUrl: true } },
+        season: { select: { id: true, name: true, status: true } },
+      },
+      orderBy: { startDate: 'asc' },
+    });
+
+    const filtered = month
+      ? tournaments.filter((t) => new Date(t.startDate).toISOString().startsWith(String(month)))
+      : tournaments;
+
+    return { tournaments: filtered };
   });
 
-  const filtered = month
-    ? tournaments.filter((t) => new Date(t.startDate).toISOString().startsWith(String(month)))
-    : tournaments;
-
-  return res.json({ tournaments: filtered });
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
+  return res.json(payload);
 });
 
 router.get('/calendar.ics', async (_req, res) => {
-  const tournaments = await prisma.tournament.findMany({
-    where: { isApproved: true, isCancelled: false },
-    include: { game: true },
-    orderBy: { startDate: 'asc' },
+  const ics = await cacheGetOrSet('pub:calendar.ics', 60, async () => {
+    const tournaments = await prisma.tournament.findMany({
+      where: { isApproved: true, isCancelled: false },
+      include: { game: true },
+      orderBy: { startDate: 'asc' },
+    });
+    return generateCalendarIcs(tournaments);
   });
-  const ics = generateCalendarIcs(tournaments);
   res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="college-esports-season.ics"');
   return res.send(ics);
@@ -446,26 +479,30 @@ router.post('/sponsors/upload', sponsorLimiter, sponsorUpload.single('file'), as
 
 router.get('/sponsors/live', async (req, res) => {
   const tournamentId = req.query.tournamentId ? String(req.query.tournamentId) : undefined;
-  const sponsors = await prisma.sponsorApplication.findMany({
-    where: {
-      status: { in: ['APPROVED', 'ACTIVE', 'LIVE'] },
-      ...(tournamentId ? { tournamentId } : {}),
-    },
-    select: {
-      id: true,
-      companyName: true,
-      applicantType: true,
-      tier: true,
-      scope: true,
-      supportType: true,
-      offerDescription: true,
-      logoUrl: true,
-      websiteUrl: true,
-      tournament: { select: { id: true, name: true, level: true, game: { select: { name: true } } } },
-    },
-    orderBy: [{ createdAt: 'desc' }],
+  const payload = await cacheGetOrSet(`pub:sponsors:live:${tournamentId || 'all'}`, 60, async () => {
+    const sponsors = await prisma.sponsorApplication.findMany({
+      where: {
+        status: { in: ['APPROVED', 'ACTIVE', 'LIVE'] },
+        ...(tournamentId ? { tournamentId } : {}),
+      },
+      select: {
+        id: true,
+        companyName: true,
+        applicantType: true,
+        tier: true,
+        scope: true,
+        supportType: true,
+        offerDescription: true,
+        logoUrl: true,
+        websiteUrl: true,
+        tournament: { select: { id: true, name: true, level: true, game: { select: { name: true } } } },
+      },
+      orderBy: [{ createdAt: 'desc' }],
+    });
+    return { sponsors };
   });
-  return res.json({ sponsors });
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
+  return res.json(payload);
 });
 
 router.post('/sponsors/:id/click', async (req, res) => {

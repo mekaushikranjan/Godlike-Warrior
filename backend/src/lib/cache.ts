@@ -4,6 +4,29 @@ let redisClient: IORedis | null = null;
 let redisDisabled = false;
 const inFlight = new Map<string, Promise<any>>();
 
+// Fast L1 in-memory TTL cache to eliminate repeated D1 HTTP round-trips
+const MAX_MEM_CACHE = 500;
+const memoryCache = new Map<string, { value: unknown; expiresAt: number }>();
+
+function memGet<T>(key: string): T | undefined {
+  const entry = memoryCache.get(key);
+  if (!entry) return undefined;
+  if (entry.expiresAt <= Date.now()) {
+    memoryCache.delete(key);
+    return undefined;
+  }
+  return entry.value as T;
+}
+
+function memSet(key: string, value: unknown, ttlSeconds: number) {
+  if (ttlSeconds <= 0) return;
+  if (memoryCache.size >= MAX_MEM_CACHE) {
+    const oldest = memoryCache.keys().next().value;
+    if (oldest) memoryCache.delete(oldest);
+  }
+  memoryCache.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
+}
+
 function getRedis(): IORedis | null {
   if (redisDisabled || !process.env.REDIS_URL) return null;
   if (!redisClient) {
@@ -16,7 +39,7 @@ function getRedis(): IORedis | null {
       });
       redisClient.on('error', (err) => {
         if (process.env.NODE_ENV !== 'test') {
-          console.warn('[RedisCache] falling back to DB:', err.message);
+          console.warn('[RedisCache] falling back to memory/DB:', err.message);
         }
       });
     } catch {
@@ -28,20 +51,25 @@ function getRedis(): IORedis | null {
 }
 
 /**
- * Reads from Redis if configured, with in-process stampede protection so
- * concurrent requests for an expired key trigger only one DB query.
+ * Reads from L1 in-memory cache first, then Redis if configured, with
+ * in-process stampede protection so concurrent requests trigger one DB query.
  */
 export async function cacheGetOrSet<T>(
   key: string,
   ttlSeconds: number,
   fetcher: () => Promise<T>
 ): Promise<T> {
+  const memHit = memGet<T>(key);
+  if (memHit !== undefined) return memHit;
+
   const client = getRedis();
   if (client) {
     try {
       const hit = await client.get(key);
       if (hit) {
-        return JSON.parse(hit) as T;
+        const parsed = JSON.parse(hit) as T;
+        memSet(key, parsed, ttlSeconds);
+        return parsed;
       }
     } catch {
       // Fall through to DB
@@ -54,6 +82,7 @@ export async function cacheGetOrSet<T>(
   const work = (async () => {
     try {
       const fresh = await fetcher();
+      memSet(key, fresh, ttlSeconds);
       if (client) {
         client.set(key, JSON.stringify(fresh), 'EX', ttlSeconds).catch(() => {});
       }
@@ -68,6 +97,7 @@ export async function cacheGetOrSet<T>(
 }
 
 export async function cacheDel(key: string): Promise<void> {
+  memoryCache.delete(key);
   const client = getRedis();
   if (!client) return;
   try {
@@ -78,6 +108,9 @@ export async function cacheDel(key: string): Promise<void> {
 }
 
 export async function cacheDelPrefix(prefix: string): Promise<void> {
+  for (const k of memoryCache.keys()) {
+    if (k.startsWith(prefix)) memoryCache.delete(k);
+  }
   const client = getRedis();
   if (!client) return;
   try {

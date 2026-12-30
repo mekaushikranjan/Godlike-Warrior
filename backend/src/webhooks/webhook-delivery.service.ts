@@ -144,12 +144,15 @@ export async function enqueueWebhookDeliveriesForEvent(event: DomainEventEnvelop
   const eventData = (event.data || {}) as Record<string, any>;
   const collegeId = eventData.collegeId ? String(eventData.collegeId) : null;
 
-  const endpoints = await prisma.webhookEndpoint.findMany({
+  const allActiveEndpoints = await prisma.webhookEndpoint.findMany({
     where: {
       isActive: true,
-      events: { has: event.type },
     },
   });
+
+  const endpoints = allActiveEndpoints.filter(
+    (ep) => Array.isArray(ep.events) && ep.events.includes(event.type)
+  );
 
   const authorizedEndpoints = endpoints.filter((ep) => {
     if (ep.scope === 'COLLEGE') {

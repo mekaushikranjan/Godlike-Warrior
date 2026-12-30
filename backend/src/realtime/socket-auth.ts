@@ -48,9 +48,10 @@ export async function authenticateSocket(socket: Socket, next: (err?: Error) => 
     }
 
     const basePermissions = DEFAULT_ROLE_PERMISSIONS[user.role as RoleKey] || [];
-    const mergedPermissions = Array.from(
-      new Set([...basePermissions, ...(user.customPermissions as Permission[])])
-    );
+    const customPerms = Array.isArray(user.customPermissions)
+      ? (user.customPermissions as Permission[])
+      : [];
+    const mergedPermissions = Array.from(new Set([...basePermissions, ...customPerms]));
 
     socket.data.user = {
       id: user.id,
