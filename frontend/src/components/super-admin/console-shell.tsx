@@ -14,6 +14,7 @@ import {
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { Button, Card, Input } from '@/components/ui/primitives';
+import { DashboardSkeleton, Skeleton } from '@/components/ui/skeleton';
 import {
   AdminTabId,
   OverviewTab,
@@ -67,6 +68,79 @@ const TAB_SUBTITLES: Record<AdminTabId, string> = {
   webhooks: 'Manage outgoing webhooks, Discord embeds, signing secrets, and delivery logs.',
 };
 
+function SuperAdminTabSkeleton({ tab }: { tab: AdminTabId }) {
+  if (tab === 'overview') {
+    return (
+      <div className="space-y-6">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-28 rounded-2xl" />
+          ))}
+        </div>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Skeleton className="h-72 rounded-2xl" />
+          <Skeleton className="h-72 rounded-2xl" />
+        </div>
+      </div>
+    );
+  }
+
+  if (tab === 'games' || tab === 'tournaments' || tab === 'sponsors') {
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap gap-3">
+          <Skeleton className="h-10 w-56 rounded-xl" />
+          <Skeleton className="h-10 w-36 rounded-xl" />
+          <Skeleton className="h-10 w-32 rounded-xl" />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-black"
+            >
+              <Skeleton className="h-32 w-full rounded-xl" />
+              <Skeleton className="h-5 w-3/4" />
+              <Skeleton className="h-4 w-1/2" />
+              <div className="flex items-center justify-between pt-1">
+                <Skeleton className="h-6 w-20 rounded-full" />
+                <Skeleton className="h-8 w-24 rounded-lg" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap gap-3">
+        <Skeleton className="h-10 w-64 rounded-xl" />
+        <Skeleton className="h-10 w-36 rounded-xl" />
+        <Skeleton className="h-10 w-36 rounded-xl" />
+      </div>
+      <div className="space-y-3">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div
+            key={i}
+            className="flex flex-col gap-3 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-black sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="space-y-2">
+              <Skeleton className="h-5 w-52" />
+              <Skeleton className="h-4 w-80 max-w-full" />
+            </div>
+            <div className="flex gap-2">
+              <Skeleton className="h-9 w-24 rounded-lg" />
+              <Skeleton className="h-9 w-24 rounded-lg" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function SuperAdminConsole({ initialTab = 'overview' }: { initialTab?: AdminTabId }) {
   const router = useRouter();
   const { user, loading, setTokenAndRefresh } = useAuth();
@@ -74,6 +148,7 @@ export function SuperAdminConsole({ initialTab = 'overview' }: { initialTab?: Ad
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [initialLoaded, setInitialLoaded] = useState(false);
 
   const [totpBlocked, setTotpBlocked] = useState(false);
   const [qrData, setQrData] = useState<{ secret: string; qrCodeDataUrl: string; devHint?: string } | null>(null);
@@ -166,6 +241,7 @@ export function SuperAdminConsole({ initialTab = 'overview' }: { initialTab?: Ad
       }
     } finally {
       setRefreshing(false);
+      setInitialLoaded(true);
     }
   }, [user, loading]);
 
@@ -208,16 +284,7 @@ export function SuperAdminConsole({ initialTab = 'overview' }: { initialTab?: Ad
   }, [loading, user, router]);
 
   if (loading && !user) {
-    return (
-      <div className="mx-auto max-w-7xl space-y-6 px-4 py-12 sm:px-6">
-        <div className="h-32 animate-pulse rounded-2xl bg-neutral-200 dark:bg-neutral-900" />
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div className="h-28 animate-pulse rounded-2xl bg-neutral-200 dark:bg-neutral-900" />
-          <div className="h-28 animate-pulse rounded-2xl bg-neutral-200 dark:bg-neutral-900" />
-          <div className="h-28 animate-pulse rounded-2xl bg-neutral-200 dark:bg-neutral-900" />
-        </div>
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   if (!user) {
@@ -372,6 +439,8 @@ export function SuperAdminConsole({ initialTab = 'overview' }: { initialTab?: Ad
               </Button>
             </form>
           </Card>
+        ) : (!initialLoaded || refreshing) && tab !== 'webhooks' ? (
+          <SuperAdminTabSkeleton tab={tab} />
         ) : (
           <>
             {tab === 'overview' && (

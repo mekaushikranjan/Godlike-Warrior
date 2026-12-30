@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { Badge, Button, Card, Input, Select, statusTone } from '@/components/ui/primitives';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export function WebhooksTab({
   onNotify,
@@ -170,6 +171,24 @@ export function WebhooksTab({
     } catch (e: any) {
       onNotify(null, e.message);
     }
+  }
+
+  if (loading && endpoints.length === 0 && !analytics) {
+    return (
+      <div className="space-y-6">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-24 rounded-2xl" />
+          ))}
+        </div>
+        <Skeleton className="h-64 rounded-2xl" />
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Skeleton key={i} className="h-20 rounded-2xl" />
+          ))}
+        </div>
+      </div>
+    );
   }
 
   return (
