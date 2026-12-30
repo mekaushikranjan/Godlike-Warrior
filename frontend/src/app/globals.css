@@ -37,11 +37,11 @@ html {
 body {
   background-color: var(--bg);
   color: var(--fg);
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  font-family: var(--font-chakra), "Chakra Petch", sans-serif;
 }
 
 .font-display {
-  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  font-family: var(--font-chakra), "Chakra Petch", sans-serif;
 }
 
 .gold-gradient {

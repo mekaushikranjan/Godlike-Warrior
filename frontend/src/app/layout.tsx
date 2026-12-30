@@ -1,20 +1,15 @@
 import type { Metadata } from 'next';
-import { Barlow_Condensed, Inter } from 'next/font/google';
+import { Chakra_Petch } from 'next/font/google';
 import './globals.css';
 import { Providers } from '@/components/providers';
 import { Navbar } from '@/components/navbar';
 import { AppShell } from '@/components/app-shell';
 
-const barlow = Barlow_Condensed({
+const chakraPetch = Chakra_Petch({
   subsets: ['latin'],
-  weight: ['700', '800', '900'],
+  weight: ['400', '500', '600', '700'],
   style: ['normal', 'italic'],
-  variable: '--font-display',
-});
-
-const inter = Inter({
-  subsets: ['latin'],
-  variable: '--font-sans',
+  variable: '--font-chakra',
 });
 
 export const metadata: Metadata = {
@@ -28,7 +23,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${barlow.variable} ${inter.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${chakraPetch.variable} ${chakraPetch.className}`}>
       <head>
         <script
           dangerouslySetInnerHTML={{

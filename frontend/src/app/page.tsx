@@ -50,9 +50,9 @@ export default async function HomePage() {
         <img
           src="/images/hero-bg.jpg"
           alt="Godlike Warriors Arena"
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-90" decoding="async"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-100 brightness-110" decoding="async"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/35 to-black/85" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/55" />
 
         <div className="relative z-10 mx-auto flex max-w-5xl flex-col items-center space-y-6">
           <span className="rounded-md bg-[#c6a15b] px-4 py-1 text-xs font-bold uppercase tracking-widest text-black shadow">
@@ -71,14 +71,16 @@ export default async function HomePage() {
           <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
             <a
               href="#more-info"
-              className="inline-flex items-center gap-2.5 rounded-full border border-white/25 bg-black/70 px-6 py-3 text-xs font-bold uppercase tracking-widest text-white backdrop-blur-md transition hover:bg-black/90"
+              className="group inline-flex items-center gap-4 rounded-full border border-white/15 bg-white/15 py-2 pl-6 pr-2 text-xs font-bold uppercase tracking-[0.16em] text-white backdrop-blur-md transition hover:bg-white/25"
             >
-              SCROLL FOR MORE INFO
-              <ArrowDown className="h-4 w-4" />
+              <span>SCROLL FOR MORE INFO</span>
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 transition group-hover:translate-y-0.5 group-hover:bg-white/25">
+                <ArrowDown className="h-4 w-4" />
+              </span>
             </a>
             <Link
               href="/tournaments"
-              className="gold-gradient inline-flex items-center gap-2 rounded-full px-6 py-3 text-xs font-bold uppercase tracking-widest text-white shadow-lg transition"
+              className="gold-gradient inline-flex items-center gap-2 rounded-full px-6 py-3.5 text-xs font-bold uppercase tracking-widest text-white shadow-lg transition"
             >
               VIEW TOURNAMENTS
               <ArrowRight className="h-4 w-4" />
