@@ -19,7 +19,7 @@ interface NotificationItem {
 }
 
 export function NotificationBell({ variant = 'sidebar' }: { variant?: 'sidebar' | 'mobile' }) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
@@ -27,7 +27,7 @@ export function NotificationBell({ variant = 'sidebar' }: { variant?: 'sidebar' 
   const containerRef = useRef<HTMLDivElement>(null);
 
   const loadNotifications = useCallback(async () => {
-    if (!user) return;
+    if (loading || !user) return;
     try {
       const res = await apiFetch<{ notifications: NotificationItem[]; unreadCount?: number }>(
         '/notifications'
@@ -42,7 +42,7 @@ export function NotificationBell({ variant = 'sidebar' }: { variant?: 'sidebar' 
     } catch {
       // Ignore transient fetch errors
     }
-  }, [user]);
+  }, [user, loading]);
 
   useEffect(() => {
     loadNotifications();

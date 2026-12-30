@@ -106,7 +106,7 @@ export function SuperAdminConsole({ initialTab = 'overview' }: { initialTab?: Ad
   }, []);
 
   const loadAll = useCallback(async () => {
-    if (!user || user.role !== 'SUPER_ADMIN') return;
+    if (loading || !user || user.role !== 'SUPER_ADMIN') return;
     setRefreshing(true);
     try {
       const [
@@ -175,7 +175,7 @@ export function SuperAdminConsole({ initialTab = 'overview' }: { initialTab?: Ad
     } finally {
       setRefreshing(false);
     }
-  }, [user]);
+  }, [user, loading]);
 
   useEffect(() => {
     loadAll();

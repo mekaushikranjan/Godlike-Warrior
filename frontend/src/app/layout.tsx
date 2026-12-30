@@ -29,6 +29,13 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning className={`${barlow.variable} ${inter.variable}`}>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: 'window.__name=window.__name||function(t){return t};',
+          }}
+        />
+      </head>
       <body className="min-h-screen font-sans antialiased">
         <Providers>
           <AppShell navbar={<Navbar />}>{children}</AppShell>

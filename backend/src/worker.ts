@@ -37,9 +37,68 @@ async function getHandler(env: WorkerEnv) {
   return handlerPromise;
 }
 
+function getAllowedCorsOrigin(request: Request, env: WorkerEnv): string | null {
+  const origin = request.headers.get('Origin');
+  if (!origin) return null;
+  const raw = (typeof env.FRONTEND_URL === 'string' ? env.FRONTEND_URL : process.env.FRONTEND_URL) || '';
+  const allowed = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (allowed.length === 0) return origin;
+  return allowed.includes(origin) ? origin : null;
+}
+
+function buildCorsHeaders(request: Request, env: WorkerEnv): Headers {
+  const headers = new Headers();
+  const allowedOrigin = getAllowedCorsOrigin(request, env);
+  if (allowedOrigin) {
+    headers.set('Access-Control-Allow-Origin', allowedOrigin);
+    headers.set('Access-Control-Allow-Credentials', 'true');
+    headers.set('Vary', 'Origin');
+  }
+  return headers;
+}
+
 export default {
   async fetch(request: Request, env: WorkerEnv, ctx: unknown): Promise<Response> {
-    const handler = await getHandler(env);
-    return handler.fetch(request, env, ctx);
+    if (request.method === 'OPTIONS') {
+      const headers = buildCorsHeaders(request, env);
+      headers.set('Access-Control-Allow-Methods', 'GET,HEAD,PUT,PATCH,POST,DELETE');
+      const reqHeaders = request.headers.get('Access-Control-Request-Headers');
+      if (reqHeaders) {
+        headers.set('Access-Control-Allow-Headers', reqHeaders);
+      }
+      headers.set('Access-Control-Max-Age', '86400');
+      return new Response(null, { status: 204, headers });
+    }
+
+    try {
+      const handler = await getHandler(env);
+      const response = await handler.fetch(request, env, ctx);
+      if (response.status >= 500 && !response.headers.has('Access-Control-Allow-Origin')) {
+        const corsHeaders = buildCorsHeaders(request, env);
+        const merged = new Headers(response.headers);
+        corsHeaders.forEach((value, key) => merged.set(key, value));
+        return new Response(response.body, {
+          status: response.status,
+          statusText: response.statusText,
+          headers: merged,
+        });
+      }
+      return response;
+    } catch (err) {
+      console.error('[Worker Fetch Error]', err);
+      const headers = buildCorsHeaders(request, env);
+      headers.set('Content-Type', 'application/json');
+      return new Response(
+        JSON.stringify({
+          error: 'Internal server error',
+          code: 'WORKER_ERROR',
+          retryable: true,
+        }),
+        { status: 500, headers }
+      );
+    }
   },
 };
