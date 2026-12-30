@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Chakra_Petch } from 'next/font/google';
+import { Chakra_Petch, Russo_One } from 'next/font/google';
 import './globals.css';
 import { Providers } from '@/components/providers';
 import { Navbar } from '@/components/navbar';
@@ -10,6 +10,12 @@ const chakraPetch = Chakra_Petch({
   weight: ['400', '500', '600', '700'],
   style: ['normal', 'italic'],
   variable: '--font-chakra',
+});
+
+const russoOne = Russo_One({
+  subsets: ['latin'],
+  weight: ['400'],
+  variable: '--font-hero',
 });
 
 export const metadata: Metadata = {
@@ -23,7 +29,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${chakraPetch.variable} ${chakraPetch.className}`}>
+    <html lang="en" suppressHydrationWarning className={`${chakraPetch.variable} ${russoOne.variable} ${chakraPetch.className}`}>
       <head>
         <script
           dangerouslySetInnerHTML={{
