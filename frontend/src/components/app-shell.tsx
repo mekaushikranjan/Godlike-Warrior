@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Footer } from '@/components/footer';
+import { GsapUserEffects } from '@/components/gsap-user-effects';
 
 interface SidebarContextValue {
   sidebarOpen: boolean;
@@ -33,9 +34,11 @@ export function AppShell({
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const toggleSidebar = () => setSidebarOpen((prev) => !prev);
   const isAuthPage = AUTH_ROUTES.some((route) => pathname.startsWith(route));
+  const isSuperAdmin = pathname.startsWith('/super-admin');
 
   return (
     <SidebarContext.Provider value={{ sidebarOpen, setSidebarOpen, toggleSidebar }}>
+      {!isSuperAdmin && <GsapUserEffects />}
       {isAuthPage ? (
         children
       ) : (
