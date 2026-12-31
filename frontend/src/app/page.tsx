@@ -46,15 +46,17 @@ export default async function HomePage() {
   return (
     <div className="pb-16">
       {/* Full-Bleed Hero */}
-      <section className="relative flex min-h-[92vh] w-full flex-col items-center justify-start gap-8 overflow-hidden bg-black px-6 pt-14 pb-16 text-center text-white sm:min-h-[94vh] sm:gap-10 sm:pt-20">
+      <section className="relative flex min-h-[86vh] w-full flex-col items-center justify-between overflow-hidden bg-black px-6 pt-12 pb-16 text-center text-white sm:min-h-[90vh] sm:pt-16 sm:pb-20">
         <img
           src="/images/hero-bg.jpg"
           alt="Godlike Warriors Arena"
           className="absolute inset-0 h-full w-full object-cover object-center opacity-100 brightness-110" decoding="async"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/55" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/60" />
 
-        <div className="relative z-10 mx-auto flex max-w-5xl flex-col items-center space-y-5">
+        <div aria-hidden="true" className="h-2 sm:h-4" />
+
+        <div className="relative z-10 mx-auto my-auto flex max-w-5xl flex-col items-center space-y-5 py-6">
           <span className="rounded-md bg-[#c6a15b] px-4 py-1 text-xs font-bold uppercase tracking-widest text-black shadow">
             {data?.activeSeason?.name || "INDIA'S OFFICIAL ESPORTS CIRCUIT"}
           </span>
@@ -72,7 +74,7 @@ export default async function HomePage() {
           </p>
         </div>
 
-        <div className="relative z-10">
+        <div className="relative z-10 pt-6">
           <a
             href="#more-info"
             className="group inline-flex items-center gap-4 rounded-full border border-white/15 bg-white/15 py-2 pl-6 pr-2 text-xs font-bold uppercase tracking-[0.16em] text-white backdrop-blur-md transition hover:bg-white/25"
