@@ -39,41 +39,46 @@ export async function recordOutboxEventTx(
 }
 
 /**
- * Atomically claims up to `batchSize` pending outbox events using SKIP LOCKED
- * semantics so multiple backend instances never double-process an event.
+ * Claims up to `batchSize` pending or stale-locked outbox events in a D1-compatible
+ * batch flow (without interactive transactions or Postgres-only FOR UPDATE SKIP LOCKED).
  */
 export async function claimPendingOutboxBatch(batchSize = 25) {
   const now = new Date();
   const staleLockCutoff = new Date(now.getTime() - 60_000);
 
-  return prisma.$transaction(async (tx) => {
-    const candidates = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT id FROM "OutboxEvent"
-      WHERE (
-        ("status" = 'PENDING' AND "nextRetryAt" <= ${now})
-        OR ("status" = 'PROCESSING' AND "lockedAt" < ${staleLockCutoff})
-      )
-      ORDER BY "createdAt" ASC
-      LIMIT ${batchSize}
-      FOR UPDATE SKIP LOCKED
-    `;
+  const candidates = await prisma.outboxEvent.findMany({
+    where: {
+      OR: [
+        { status: 'PENDING', nextRetryAt: { lte: now } },
+        { status: 'PROCESSING', lockedAt: { lt: staleLockCutoff } },
+      ],
+    },
+    select: { id: true },
+    orderBy: { createdAt: 'asc' },
+    take: batchSize,
+  });
 
-    if (candidates.length === 0) return [];
+  if (candidates.length === 0) return [];
 
-    const ids = candidates.map((c) => c.id);
-    await tx.outboxEvent.updateMany({
-      where: { id: { in: ids } },
-      data: {
-        status: 'PROCESSING',
-        lockedAt: now,
-        lockedBy: WORKER_ID,
-      },
-    });
+  const ids = candidates.map((c) => c.id);
+  await prisma.outboxEvent.updateMany({
+    where: {
+      id: { in: ids },
+      OR: [
+        { status: 'PENDING' },
+        { status: 'PROCESSING', lockedAt: { lt: staleLockCutoff } },
+      ],
+    },
+    data: {
+      status: 'PROCESSING',
+      lockedAt: now,
+      lockedBy: WORKER_ID,
+    },
+  });
 
-    return tx.outboxEvent.findMany({
-      where: { id: { in: ids } },
-      orderBy: { createdAt: 'asc' },
-    });
+  return prisma.outboxEvent.findMany({
+    where: { id: { in: ids }, lockedBy: WORKER_ID, status: 'PROCESSING' },
+    orderBy: { createdAt: 'asc' },
   });
 }
 

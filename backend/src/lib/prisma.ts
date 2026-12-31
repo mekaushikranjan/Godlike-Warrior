@@ -53,6 +53,14 @@ export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
       globalForPrisma.__gwPrisma = createPrismaClient();
     }
     const client = globalForPrisma.__gwPrisma as any;
+    if (prop === '$transaction') {
+      return (arg: unknown, ...rest: unknown[]) => {
+        if (typeof arg === 'function') {
+          return (arg as (tx: PrismaClient) => Promise<unknown>)(client);
+        }
+        return client.$transaction(arg, ...rest);
+      };
+    }
     const val = Reflect.get(client, prop, receiver);
     return typeof val === 'function' ? val.bind(client) : val;
   },

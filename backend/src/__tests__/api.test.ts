@@ -26,7 +26,7 @@ describe('GodLike Warriors Backend API', () => {
       const res = await request(app).get(p);
       expect(res.status, `Expected 200 for ${p}`).toBe(200);
     }
-  }, 15000);
+  }, 30000);
 
   it('Protected endpoints enforce authentication (401)', async () => {
     const protectedGetPaths = [

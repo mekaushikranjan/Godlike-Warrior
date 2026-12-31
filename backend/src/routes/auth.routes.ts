@@ -233,26 +233,21 @@ router.post('/reset-password', async (req, res) => {
   }
 
   const passwordHash = await bcrypt.hash(newPassword, 12);
-  const consumed = await prisma.$transaction(async (tx) => {
-    const updated = await tx.passwordResetToken.updateMany({
-      where: { id: record.id, usedAt: null, expiresAt: { gt: new Date() } },
-      data: { usedAt: new Date() },
-    });
-    if (updated.count === 0) return false;
-
-    await tx.user.update({
-      where: { id: record.userId },
-      data: {
-        passwordHash,
-        tokenVersion: { increment: 1 },
-      },
-    });
-    return true;
+  const updated = await prisma.passwordResetToken.updateMany({
+    where: { id: record.id, usedAt: null, expiresAt: { gt: new Date() } },
+    data: { usedAt: new Date() },
   });
-
-  if (!consumed) {
+  if (updated.count === 0) {
     return res.status(400).json({ error: 'Reset token has already been used or expired.' });
   }
+
+  await prisma.user.update({
+    where: { id: record.userId },
+    data: {
+      passwordHash,
+      tokenVersion: { increment: 1 },
+    },
+  });
 
   await recordAuditLog({
     actorUserId: record.userId,

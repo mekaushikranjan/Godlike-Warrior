@@ -48,24 +48,23 @@ export async function expireElapsedCollegeAdmins(): Promise<number> {
     const expiredAdminId = col.adminUserId;
     if (!expiredAdminId) continue;
 
-    await prisma.$transaction(async (tx) => {
-      await tx.college.update({
+    await prisma.$transaction([
+      prisma.college.update({
         where: { id: col.id },
         data: {
           adminUserId: null,
           adminCourseEndMonth: null,
           adminAppointedUntil: null,
         },
-      });
-
-      await tx.user.updateMany({
+      }),
+      prisma.user.updateMany({
         where: { id: expiredAdminId, role: 'COLLEGE_ADMIN' },
         data: {
           role: 'PLAYER',
           tokenVersion: { increment: 1 },
         },
-      });
-    });
+      }),
+    ]);
 
     await recordAuditLog({
       actorUserId: expiredAdminId,
