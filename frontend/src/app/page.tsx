@@ -46,7 +46,7 @@ export default async function HomePage() {
   return (
     <div className="pb-16">
       {/* Full-Bleed Hero */}
-      <section className="relative flex min-h-[64vh] w-full flex-col items-center justify-center gap-8 overflow-hidden bg-black px-6 py-12 text-center text-white sm:min-h-[68vh] sm:gap-10 sm:py-14">
+      <section className="relative flex min-h-[92vh] w-full flex-col items-center justify-start gap-8 overflow-hidden bg-black px-6 pt-14 pb-16 text-center text-white sm:min-h-[94vh] sm:gap-10 sm:pt-20">
         <img
           src="/images/hero-bg.jpg"
           alt="Godlike Warriors Arena"
@@ -90,6 +90,63 @@ export default async function HomePage() {
 
       {/* Main Content Canvas */}
       <div id="more-info" className="mx-auto mt-14 max-w-6xl space-y-14 px-4">
+        {/* Competition Pathway */}
+        <section className="space-y-5">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-[#e0b86b]">
+                Road to Nationals
+              </span>
+              <h2 className="font-display text-3xl font-extrabold uppercase tracking-tight text-neutral-950 dark:text-white">
+                Four-Stage Championship Pathway
+              </h2>
+            </div>
+            <Link
+              href="/about"
+              className="text-xs font-bold uppercase tracking-wider text-amber-700 hover:underline dark:text-[#e0b86b]"
+            >
+              About Godlike Warriors →
+            </Link>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                step: '01',
+                title: 'Campus Qualifiers',
+                desc: 'Verified students compete inside their college across approved titles.',
+              },
+              {
+                step: '02',
+                title: 'City Championships',
+                desc: 'Top campus rosters clash for city supremacy online or at regional LANs.',
+              },
+              {
+                step: '03',
+                title: 'State Championship',
+                desc: 'City champions battle to crown the official state champion.',
+              },
+              {
+                step: '04',
+                title: 'National Finals',
+                desc: 'State champions meet on the national main stage for the ultimate trophy.',
+              },
+            ].map((stage) => (
+              <Card key={stage.step} className="space-y-2">
+                <div className="font-display text-3xl font-black italic text-[#c6a15b]">
+                  {stage.step}
+                </div>
+                <h3 className="font-bold uppercase tracking-tight text-neutral-950 dark:text-white">
+                  {stage.title}
+                </h3>
+                <p className="text-xs leading-relaxed text-neutral-600 dark:text-neutral-200">
+                  {stage.desc}
+                </p>
+              </Card>
+            ))}
+          </div>
+        </section>
+
         {/* Official Games Section */}
         <section className="min-w-0 space-y-5 overflow-hidden">
           <div className="flex flex-wrap items-end justify-between gap-2">
